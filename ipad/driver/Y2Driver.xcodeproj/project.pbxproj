@@ -17,7 +17,7 @@
         };
         000000000000000000000002 = {
             isa = PBXGroup;
-            children = (00000000000000000000000A, 00000000000000000000000B, 00000000000000000000000C, 00000000000000000000000D, 00000000000000000000000E, 00000000000000000000000F, 000000000000000000000003);
+            children = (00000000000000000000000A, 00000000000000000000000B, 00000000000000000000000C, 00000000000000000000000D, 00000000000000000000000E, 00000000000000000000000F, 000000000000000000000010, 000000000000000000000003);
             sourceTree = "<group>";
         };
         000000000000000000000003 = {
@@ -101,6 +101,12 @@
             path = Driver.entitlements;
             sourceTree = "<group>";
         };
+        000000000000000000000010 = {
+            isa = PBXFileReference;
+            lastKnownFileType = text.plist.entitlements;
+            path = DriverDebug.entitlements;
+            sourceTree = "<group>";
+        };
         000000000000000000000008 = {
             isa = XCConfigurationList;
             buildConfigurations = (00000000000000000000001E, 00000000000000000000001F);
@@ -133,7 +139,7 @@
             buildSettings = {
                 ARCHS = arm64;
                 CLANG_CXX_LANGUAGE_STANDARD = "c++17";
-                CODE_SIGN_ENTITLEMENTS = Driver.entitlements;
+                CODE_SIGN_ENTITLEMENTS = DriverDebug.entitlements;
                 CODE_SIGN_STYLE = Automatic;
                 DRIVERKIT_DEPLOYMENT_TARGET = 22.0;
                 INFOPLIST_FILE = Info.plist;
