@@ -47,10 +47,10 @@ Page {
     MyMessageDialog {
         id: deleteDialog
         title: qsTr("Stored measurements")
-        text: qsTr("Do you want to delete: \"%1\"?").arg(menu.name)
+        text: qsTr("Do you want to delete: \"%1\"?").arg(measurementMenu.name)
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: {
-            if (SpectrometerBridge.deleteStoredMeasurement(menu.name)) {
+            if (SpectrometerBridge.deleteStoredMeasurement(measurementMenu.name)) {
                 root.updateMeasurementList()
             }
         }
@@ -81,20 +81,20 @@ Page {
     }
 
     MyMenu {
-        id: menu
+        id: measurementMenu
         property string name
         property string path
         MenuItem {
             text: qsTr("Open")
             onTriggered: {
-                root.close(menu.path)
+                root.close(measurementMenu.path)
             }
         }
         MenuItem {
             text: qsTr("Rename")
             onTriggered: {
-                measurementNameDialog.initialMeasurementName = menu.name
-                measurementNameDialog.measurementName = menu.name
+                measurementNameDialog.initialMeasurementName = measurementMenu.name
+                measurementNameDialog.measurementName = measurementMenu.name
                 measurementNameDialog.open()
             }
         }
@@ -146,7 +146,7 @@ Page {
                 onLongPressed: {
                     if (AppQmlSingleton.isMobile) {
                         delegate.prepareMenu()
-                        menu.popup(point.scenePosition.x, point.scenePosition.y - root.header.height)
+                        measurementMenu.popup(point.scenePosition.x, point.scenePosition.y - root.header.height)
                     }
                 }
             }
@@ -157,12 +157,12 @@ Page {
 
             ContextMenu.onRequested: {
                 prepareMenu()
-                menu.popup()
+                measurementMenu.popup()
             }
 
             function prepareMenu() {
-                menu.name = name
-                menu.path = path
+                measurementMenu.name = name
+                measurementMenu.path = path
             }
         }
     }

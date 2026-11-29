@@ -8,6 +8,11 @@
 struct SpdData
 {
     Data spd;
+    Data nativeSpd;
+    QByteArray deviceFrame;
+    double exposureMs = 0.0;
+    QString exposureMode;
+    QString exposureStatus;
 
     QString deviceId;
     QDateTime date;
@@ -37,6 +42,8 @@ struct SpdData
     double tm30Rf = 0.0;
     double tm30Rg = 0.0;
     QVarLengthArray<double, 16> tm30Rfi;
+    array<Entry, 16> tm30TestBins{};
+    array<Entry, 16> tm30ReferenceBins{};
 
     double luminousEfficiency = 0.0;
     double lux = 0.0;

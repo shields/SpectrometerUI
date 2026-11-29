@@ -133,6 +133,16 @@ Pane {
             MyMenu {
                 id: saveMenu
                 MenuItem {
+                    text: qsTr("Save capture and TM-30 report")
+                    onTriggered: {
+                        const path = SpectrometerBridge.saveCapture()
+                        if (path.length > 0) {
+                            captureDialog.text = qsTr("Saved in Documents/Captures/") + path
+                            captureDialog.open()
+                        }
+                    }
+                }
+                MenuItem {
                     text: qsTr("Store measurement")
                     onTriggered: {
                         measurementNameDialog.open()
@@ -205,6 +215,11 @@ Pane {
                 fileDialogLoader.active = false
             }
         }
+    }
+
+    MyMessageDialog {
+        id: captureDialog
+        title: qsTr("Capture saved")
     }
 
     MyMessageDialog {

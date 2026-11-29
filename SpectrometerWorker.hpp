@@ -31,7 +31,7 @@ protected:
     void setCurrentDate();
     void emitNewExposureData();
 
-    void processSpd(const Data &spd);
+    void processSpd(const Data &spd, QByteArray frame = {}, QString status = {});
 
 Q_SIGNALS:
     void newExposureData(const Exposure &exposure);

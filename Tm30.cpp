@@ -403,7 +403,8 @@ void compute(SpdData &spdData, const VisData &testSpd)
 
     // Compute Rg (Gamut Index)
     // Average a'b' per bin for test and reference
-    array<pair<double, double>, 16> avgTest, avgRef;
+    auto &avgTest = spdData.tm30TestBins;
+    auto &avgRef = spdData.tm30ReferenceBins;
     for (int bin = 0; bin < 16; ++bin)
     {
         double sumA_t = 0, sumB_t = 0, sumA_r = 0, sumB_r = 0;

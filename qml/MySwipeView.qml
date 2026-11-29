@@ -23,7 +23,9 @@ SwipeView {
     clip: true
 
     Component.onCompleted: {
-        contentItem.highlightMoveDuration = 0
+        const list = contentItem as ListView
+        if (list)
+            list.highlightMoveDuration = 0
     }
 
     function shouldBeVisible(item) {

@@ -12,7 +12,7 @@ Dialog {
 
     property bool messageDialogMode: false
 
-    readonly property bool inputMethodVisible: AppQmlSingleton.isMobile && Qt.inputMethod.visible
+    readonly property bool inputMethodVisible: AppQmlSingleton.isMobile && InputMethod.visible
     property bool inputMethodWasVisible: false
     onInputMethodVisibleChanged: {
         inputMethodWasVisible = true
@@ -29,7 +29,7 @@ Dialog {
 
     parent: Overlay.overlay
     x: (parent.width - width) / 2
-    y: (parent.height - (inputMethodVisible ? Qt.inputMethod.keyboardRectangle.height / 2 : 0) - height) / 2
+    y: (parent.height - (inputMethodVisible ? InputMethod.keyboardRectangle.height / 2 : 0) - height) / 2
 
     Behavior on y {
         enabled: root.inputMethodWasVisible

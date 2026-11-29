@@ -30,7 +30,7 @@
 # ifdef USE_QT_SERIAL_PORT
 #  include <QSerialPortInfo>
 #  include <QSerialPort>
-# else
+# elif !defined(Q_OS_IOS)
 #  include <libusb.h>
 # endif
 

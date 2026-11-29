@@ -3,6 +3,8 @@ Spectrometer UI
 
 A small desktop application (C++23 and QML) providing a user interface for spectrometer measurements. The project can communicate with devices either via Qt's QSerialPort or directly through libusb. It computes TM-30 and CRI colour rendering metrics, among others.
 
+The [experimental iPad port](ipad/README.md) adds direct USB support for the Torch Bearer Y2 and a shareable capture with a TM-30 report.
+
 ![Screenshot](screenshots/screenshot.webp)
 
 ## Requirements

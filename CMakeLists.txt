@@ -16,7 +16,7 @@ set(CMAKE_AUTORCC ON)
 option(BUILD_TESTS "Build tests" OFF)
 option(USE_ASAN "Use Address Sanitizer" OFF)
 
-if(ANDROID)
+if(ANDROID OR IOS)
     set(USE_QT_SERIAL_PORT OFF)
 else()
     option(USE_QT_SERIAL_PORT "Use QSerialPort" ON)
@@ -26,7 +26,7 @@ find_package(Qt6 6.11 REQUIRED COMPONENTS QuickControls2 ShaderTools)
 if(USE_QT_SERIAL_PORT)
     find_package(Qt6 REQUIRED COMPONENTS SerialPort)
 else()
-    if(NOT ANDROID)
+    if(NOT ANDROID AND NOT IOS)
         cmake_pkg_config(IMPORT libusb-1.0 REQUIRED)
     endif()
 endif()
@@ -52,17 +52,14 @@ else()
     unset(MAYBE_DISCARD_QML_CONTENTS)
 endif()
 
-set(BACKEND_FILES
+set(MEASUREMENT_FILES
     Headers.hpp
     BlackBody.hpp BlackBody.cpp
-    DaylightWorker.hpp DaylightWorker.cpp
     Exposure.hpp
     SpdData.hpp
-    Application.cpp Application.hpp
+    Capture.hpp Capture.cpp
     SpectrometerWorker.hpp SpectrometerWorker.cpp
     TorchBearerWorker.hpp TorchBearerWorker.cpp
-    FileWorker.hpp FileWorker.cpp
-    BlackBodyWorker.hpp BlackBodyWorker.cpp
     DataSeqIterp.hpp
     Cri.cpp Cri.hpp
     CriData.cpp CriData.hpp
@@ -81,7 +78,16 @@ set(BACKEND_FILES
     Helpers.hpp Helpers.cpp
     CMF10deg.inc
 )
-if(NOT USE_QT_SERIAL_PORT)
+set(BACKEND_FILES
+    ${MEASUREMENT_FILES}
+    Application.cpp Application.hpp
+    DaylightWorker.hpp DaylightWorker.cpp
+    FileWorker.hpp FileWorker.cpp
+    BlackBodyWorker.hpp BlackBodyWorker.cpp
+)
+if(IOS)
+    list(APPEND BACKEND_FILES ipad/Y2Device.cpp ipad/Y2Device.hpp)
+elseif(NOT USE_QT_SERIAL_PORT)
     list(APPEND BACKEND_FILES
         TorchBearerDevice.hpp TorchBearerDevice.cpp
         CH341Uart.cpp CH341Uart.hpp
@@ -203,6 +209,8 @@ if(ANDROID)
         QT_ANDROID_VERSION_CODE 1
         QT_ANDROID_VERSION_NAME ${CMAKE_PROJECT_VERSION}
     )
+elseif(IOS)
+    include(ipad/App.cmake)
 else()
     if(NOT USE_QT_SERIAL_PORT)
         target_link_libraries(${PROJECT_NAME}
@@ -268,4 +276,14 @@ if(BUILD_TESTS)
         ${COMPILE_OPTIONS}
     )
     add_test(NAME AlgorithmTests COMMAND $<TARGET_FILE:AlgorithmTests>)
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND USE_QT_SERIAL_PORT)
+        add_executable(CaptureReplay tests/CaptureReplay.cpp ${MEASUREMENT_FILES})
+        target_precompile_headers(CaptureReplay PRIVATE <QtTest/QtTest> Headers.hpp)
+        target_include_directories(CaptureReplay PRIVATE ${CMAKE_SOURCE_DIR})
+        target_link_libraries(CaptureReplay PRIVATE Qt6::QuickControls2 Qt6::SerialPort Qt6::Test)
+        target_compile_definitions(CaptureReplay PRIVATE USE_QT_SERIAL_PORT QT_NO_CAST_FROM_ASCII QT_USE_QSTRINGBUILDER)
+        add_test(NAME CaptureReplay COMMAND $<TARGET_FILE:CaptureReplay>)
+        set_tests_properties(CaptureReplay PROPERTIES TIMEOUT 45)
+    endif()
 endif()

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "SpectrometerBridge.hpp"
+#include "Capture.hpp"
+#include <QStandardPaths>
 #include "SpectrometerWorker.hpp"
 #include "TorchBearerWorker.hpp"
 #include "Application.hpp"
@@ -226,6 +228,19 @@ void SpectrometerBridge::setLiked(const QString &id, qsizetype likedPos)
             }
             emit dataChanged(index, index, {to_underlying(DataRole::LikedPos)});
         }
+    }
+}
+
+QString SpectrometerBridge::saveCapture()
+{
+    try
+    {
+        return Capture::save(*m_spdData, QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+    }
+    catch (const exception &error)
+    {
+        emit errorMessage(QString::fromUtf8(error.what()));
+        return {};
     }
 }
 

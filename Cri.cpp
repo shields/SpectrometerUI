@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "Cri.hpp"
+#include <numeric>
 #include "CriData.hpp"
 #include "SpdData.hpp"
 #include "CieXyz1931TwoDegData.hpp"
@@ -244,7 +245,7 @@ void compute(SpdData &spdData, const VisData &testSpd)
     }
 
     // Ra = mean of R1–R8
-    spdData.Ra = ranges::fold_left(span(spdData.R.cbegin(), 8), 0.0, plus<double>()) / 8.0;
+    spdData.Ra = accumulate(spdData.R.cbegin(), spdData.R.cbegin() + 8, 0.0) / 8.0;
 }
 
 }

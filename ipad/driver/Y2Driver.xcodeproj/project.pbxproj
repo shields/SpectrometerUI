@@ -1,0 +1,162 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        000000000000000000000001 = {
+            isa = PBXProject;
+            buildConfigurationList = 000000000000000000000008;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            mainGroup = 000000000000000000000002;
+            productRefGroup = 000000000000000000000003;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (000000000000000000000004);
+        };
+        000000000000000000000002 = {
+            isa = PBXGroup;
+            children = (00000000000000000000000A, 00000000000000000000000B, 00000000000000000000000C, 00000000000000000000000D, 00000000000000000000000E, 00000000000000000000000F, 000000000000000000000003);
+            sourceTree = "<group>";
+        };
+        000000000000000000000003 = {
+            isa = PBXGroup;
+            children = (000000000000000000000007);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        000000000000000000000004 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 000000000000000000000009;
+            buildPhases = (000000000000000000000005);
+            buildRules = ();
+            dependencies = ();
+            name = Y2Driver;
+            productName = Y2Driver;
+            productReference = 000000000000000000000007;
+            productType = "com.apple.product-type.driver-extension";
+        };
+        000000000000000000000005 = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        000000000000000000000007 = {
+            isa = PBXFileReference;
+            explicitFileType = "wrapper.driver-extension";
+            path = Y2Driver.dext;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        00000000000000000000000A = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.iig;
+            path = Y2Driver.iig;
+            sourceTree = "<group>";
+        };
+        000000000000000000000014 = {
+            isa = PBXBuildFile;
+            fileRef = 00000000000000000000000A;
+        };
+        00000000000000000000000B = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.iig;
+            path = Y2Client.iig;
+            sourceTree = "<group>";
+        };
+        000000000000000000000015 = {
+            isa = PBXBuildFile;
+            fileRef = 00000000000000000000000B;
+        };
+        00000000000000000000000C = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.cpp.cpp;
+            path = Y2Driver.cpp;
+            sourceTree = "<group>";
+        };
+        000000000000000000000016 = {
+            isa = PBXBuildFile;
+            fileRef = 00000000000000000000000C;
+        };
+        00000000000000000000000D = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.cpp.cpp;
+            path = Y2Client.cpp;
+            sourceTree = "<group>";
+        };
+        000000000000000000000017 = {
+            isa = PBXBuildFile;
+            fileRef = 00000000000000000000000D;
+        };
+        00000000000000000000000E = {
+            isa = PBXFileReference;
+            lastKnownFileType = text.plist.xml;
+            path = Info.plist;
+            sourceTree = "<group>";
+        };
+        00000000000000000000000F = {
+            isa = PBXFileReference;
+            lastKnownFileType = text.plist.entitlements;
+            path = Driver.entitlements;
+            sourceTree = "<group>";
+        };
+        000000000000000000000008 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (00000000000000000000001E, 00000000000000000000001F);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        000000000000000000000009 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (000000000000000000000020, 000000000000000000000021);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        00000000000000000000001E = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {};
+        };
+        00000000000000000000001F = {
+            isa = XCBuildConfiguration;
+            name = Release;
+            buildSettings = {};
+        };
+        000000000000000000000020 = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {
+                ARCHS = arm64;
+                CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+                CODE_SIGN_ENTITLEMENTS = Driver.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                DRIVERKIT_DEPLOYMENT_TARGET = 22.0;
+                INFOPLIST_FILE = Info.plist;
+                OTHER_LDFLAGS = ("-framework", DriverKit, "-framework", USBDriverKit);
+                PRODUCT_BUNDLE_IDENTIFIER = "$(Y2_APP_ID).driver";
+                PRODUCT_NAME = Y2Driver;
+                SDKROOT = driverkit;
+                SKIP_INSTALL = YES;
+            };
+        };
+        000000000000000000000021 = {
+            isa = XCBuildConfiguration;
+            name = Release;
+            buildSettings = {
+                ARCHS = arm64;
+                CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+                CODE_SIGN_ENTITLEMENTS = Driver.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                DRIVERKIT_DEPLOYMENT_TARGET = 22.0;
+                INFOPLIST_FILE = Info.plist;
+                OTHER_LDFLAGS = ("-framework", DriverKit, "-framework", USBDriverKit);
+                PRODUCT_BUNDLE_IDENTIFIER = "$(Y2_APP_ID).driver";
+                PRODUCT_NAME = Y2Driver;
+                SDKROOT = driverkit;
+                SKIP_INSTALL = YES;
+            };
+        };
+    };
+    rootObject = 000000000000000000000001;
+}

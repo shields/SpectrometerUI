@@ -139,7 +139,7 @@ QDir Application::measurementsDir() const
 
 int main(int argc, char *argv[])
 {
-#ifndef USE_QT_SERIAL_PORT
+#if !defined(USE_QT_SERIAL_PORT) && !defined(Q_OS_IOS)
 # ifdef Q_OS_ANDROID
     libusb_set_option(nullptr, LIBUSB_OPTION_NO_DEVICE_DISCOVERY, nullptr);
 # endif

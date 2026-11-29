@@ -2,17 +2,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "TorchBearerWorker.hpp"
-#ifndef USE_QT_SERIAL_PORT
+#ifdef Q_OS_IOS
+# include "ipad/Y2Device.hpp"
+#elif !defined(USE_QT_SERIAL_PORT)
 # include "TorchBearerDevice.hpp"
 #endif
 
-class WriteException : public runtime_error
-{
-public:
-    WriteException()
-        : runtime_error("Unable to write data to the device")
-    {}
-};
 class ReadException : public runtime_error
 {
 public:
@@ -189,6 +184,8 @@ void TorchBearerWorker::run()
     }
     QSerialPort device(m_dev);
     device.setBaudRate(115200);
+#elif defined(Q_OS_IOS)
+    Y2Device device;
 #else
     TorchBearerDevice device;
 #endif
@@ -211,6 +208,12 @@ void TorchBearerWorker::run()
             throw runtime_error("Unable to get the device ID");
         }
 
+#ifdef Q_OS_IOS
+        if (!m_deviceId.startsWith(u"Y2"_sv))
+        {
+            throw runtime_error("The connected serial device did not identify as a Y2 spectrometer");
+        }
+#endif
         xferMessage(device, GET_RANGE);
         if (m_minNm <= 0.0 || m_maxNm < m_minNm)
         {
@@ -354,11 +357,13 @@ void TorchBearerWorker::xferMessage(QIODevice &device, MessageType messageType, 
     const auto messageData = buildMessage(messageType, data);
     if (device.write(messageData) < messageData.size() || !device.waitForBytesWritten(1000))
     {
-        throw WriteException();
+        throw runtime_error("Unable to write to the device: " + device.errorString().toStdString());
     }
     if (messageType != MessageType::GET_DATA)
     {
-        readData(device);
+        while (readData(device) != messageType)
+        {
+        }
     }
 }
 
@@ -373,7 +378,10 @@ void TorchBearerWorker::processCommandsFinished()
 
 uint8_t TorchBearerWorker::calculateChecksum(const QByteArrayView message)
 {
-    return ranges::fold_left(message, 0, plus<uint8_t>());
+    uint8_t sum = 0;
+    for (const auto byte : message)
+        sum += uint8_t(byte);
+    return sum;
 }
 QByteArray TorchBearerWorker::buildMessage(MessageType messageType, const QByteArrayView data)
 {
@@ -420,40 +428,45 @@ optional<TorchBearerWorker::Message> TorchBearerWorker::parseMessage(MessageType
         case GET_EXPOSURE:
             if (data.size() == sizeof(Message::Exposure))
             {
-                getMessageData() = *reinterpret_cast<const Message::Exposure *>(data.constData());
+                getMessageData() = qFromLittleEndian<Message::Exposure>(data.data());
             }
             break;
         case GET_RANGE:
             if (data.size() == sizeof(uint16_t) * 2)
             {
                 getMessageData() = Message::Range {
-                    reinterpret_cast<const uint16_t &>(*data.mid(0).constData()),
-                    reinterpret_cast<const uint16_t &>(*data.mid(2).constData()),
+                    qFromLittleEndian<uint16_t>(data.data()),
+                    qFromLittleEndian<uint16_t>(data.data() + 2),
                 };
             }
             break;
         case GET_DATA:
             if (constexpr qsizetype spectrumInfoSize = 19; data.size() > spectrumInfoSize && (data.size() - spectrumInfoSize) % sizeof(uint16_t) == 0)
             {
+                const qsizetype count = (data.size() - spectrumInfoSize) / 2;
+                if (count != m_maxNm - m_minNm + 1)
+                {
+                    throw ReadException("Spectrum length differs from the reported wavelength range");
+                }
                 auto &spectrum = getMessageData().emplace<Message::Spectrum>(Message::Spectrum {
-                    .exposureStatus = reinterpret_cast<const ExposureStatus &>(*data.mid(0).constData()),
-                    .exposureTime = reinterpret_cast<const uint32_t &>(*data.mid(1).constData()) / 1000.0f
+                    .exposureStatus = static_cast<ExposureStatus>(data[0]),
+                    .exposureTime = qFromLittleEndian<uint32_t>(data.data() + 1) / 1000.0f
                 });
-                const auto encodedExponent = qFromBigEndian(reinterpret_cast<const uint16_t &>(*data.mid(5).constData()));
-                const auto sn = reinterpret_cast<const uint32_t &>(*data.mid(7).constData());
-                const auto exInfo = reinterpret_cast<const uint64_t &>(*data.mid(11).constData());
-                const auto exposureTimeData = reinterpret_cast<const uint32_t &>(spectrum.exposureTime);
+                const auto encodedExponent = qFromBigEndian<uint16_t>(data.data() + 5);
+                const auto sn = qFromLittleEndian<uint32_t>(data.data() + 7);
+                const auto exInfo = qFromLittleEndian<uint64_t>(data.data() + 11);
+                const auto exposureTimeData = bit_cast<uint32_t>(spectrum.exposureTime);
                 const uint32_t common = qbswap(exposureTimeData) ^ exInfo >> 16;
                 const uint16_t keyA = (common ^ (exposureTimeData ^ sn) >> 16 ^ sn ^ exInfo) & 0xFFFF;
                 const uint16_t keyB = ((common >> 16) ^ exposureTimeData ^ sn) & 0xFFFF;
                 const uint16_t exponent = encodedExponent ^ 8848;
                 const auto scale = pow(10.0f, static_cast<float>(exponent));
-                const auto encodedSpectrum = span(reinterpret_cast<const uint16_t *>(data.constData() + spectrumInfoSize), (data.size() - spectrumInfoSize) / sizeof(uint16_t));
-                const auto midpoint = encodedSpectrum.size() / 2;
-                spectrum.data = views::zip(views::iota(0u), encodedSpectrum) | views::transform([=, minNm = m_minNm](auto &&zipped) {
-                    const auto [index, encodedSpectrumValue] = zipped;
-                    return make_pair<double, double>(index + minNm, (encodedSpectrumValue ^ (index < midpoint ? keyA : keyB)) / scale);
-                }) | ranges::to<QList>();
+                spectrum.data.reserve(count);
+                for (qsizetype i = 0; i < count; ++i)
+                {
+                    const auto encoded = qFromLittleEndian<uint16_t>(data.data() + spectrumInfoSize + 2 * i);
+                    spectrum.data.emplaceBack(m_minNm + i, (encoded ^ (i < count / 2 ? keyA : keyB)) / scale);
+                }
             }
             break;
         case STOP:
@@ -468,139 +481,106 @@ optional<TorchBearerWorker::Message> TorchBearerWorker::parseMessage(MessageType
     return message;
 }
 
-void TorchBearerWorker::readData(QIODevice &device)
+TorchBearerWorker::MessageType TorchBearerWorker::readData(QIODevice &device)
 {
-#pragma pack(1)
-    struct MessageHeaderBase
-    {
-        uint8_t xCC;
-        uint8_t x81;
-        int len : 24;
-    };
-    struct MessageHeader : public MessageHeaderBase
-    {
-        MessageType messageType;
-    };
-    struct MessageFooter
-    {
-        uint8_t checksum;
-        uint8_t r;
-        uint8_t n;
-    };
-#pragma pack()
-
-    QByteArray buffer;
-
-    while (device.waitForReadyRead(7500))
-    {
-        buffer += device.readAll();
-
-        if (buffer.size() < static_cast<qsizetype>(sizeof(MessageHeaderBase)))
+    auto fill = [&](qsizetype size) {
+        while (m_received.size() < size)
         {
-            qWarning() << "Message too short for header, waiting for more data";
-            continue;
-        }
-
-        const auto headerBase = reinterpret_cast<const MessageHeaderBase *>(buffer.constData());
-        if (headerBase->xCC != 0xCC || headerBase->x81 != 0x81)
-        {
-            throw ReadException("Invalid message header"s);
-        }
-
-        const qsizetype length = headerBase->len;
-        if (length < static_cast<qsizetype>(sizeof(MessageHeader) + sizeof(MessageFooter)))
-        {
-            throw ReadException("Invalid message length"s);
-        }
-        if (length > buffer.size())
-        {
-            // Waiting for more data
-            continue;
-        }
-
-        auto removeFromBufferScoped = qScopeGuard([&buffer, length] {
-            buffer.remove(0, length);
-        });
-
-        const auto header = reinterpret_cast<const MessageHeader *>(headerBase);
-
-        const auto footer = reinterpret_cast<const MessageFooter *>(buffer.constData() + length - sizeof(MessageFooter));
-        if (footer->r != '\r' || footer->n != '\n')
-        {
-            throw ReadException("Invalid message footer"s);
-        }
-
-        if (calculateChecksum(QByteArrayView(buffer.constData(), length - sizeof(MessageFooter))) != footer->checksum)
-        {
-            throw ReadException("Wrong message checksum"s);
-        }
-
-        const QByteArrayView messageData(buffer.constData() + sizeof(MessageHeader), length - sizeof(MessageHeader) - sizeof(MessageFooter));
-        if (const auto message = parseMessage(header->messageType, messageData); Q_LIKELY(message.has_value()))
-        {
-            using enum TorchBearerWorker::MessageType;
-            switch (message->type)
+            if (device.bytesAvailable() == 0 && !device.waitForReadyRead(7500))
             {
-                case STOP:
-                {
-                    if (m_exposure.aeInProgress)
-                    {
-                        m_exposure.aeInProgress = false;
-                        emitNewExposureData();
-                    }
-                    break;
-                }
-                case GET_DEVICE_ID:
-                {
-                    m_deviceId = get<Message::DeviceID>(message->data);
-                    break;
-                }
-                case GET_RANGE:
-                {
-                    const auto [minNm, maxNm] = get<Message::Range>(message->data);
-                    m_minNm = minNm;
-                    m_maxNm = maxNm;
-                    break;
-                }
-                case GET_EXPOSURE_MODE:
-                {
-                    m_exposureMode = get<ExposureMode>(message->data);
-                    m_exposure.ae = (m_exposureMode.value() == ExposureMode::AUTOMATIC);
-                    if (!m_exposure.ae)
-                    {
-                        m_exposure.aeInProgress = false;
-                    }
-                    emitNewExposureData();
-                    break;
-                }
-                case GET_EXPOSURE:
-                {
-                    m_exposure.time = get<Message::Exposure>(message->data) / 1e3;
-                    emitNewExposureData();
-                    break;
-                }
-                case GET_DATA:
-                {
-                    if (!m_ignoreDataForSingleMeasurement)
-                    {
-                        const auto &spectrum = get<Message::Spectrum>(message->data);
-                        m_exposure.aeInProgress = (spectrum.exposureStatus != ExposureStatus::NORMAL);
-                        m_exposure.time = spectrum.exposureTime;
-                        setCurrentDate();
-                        emitNewExposureData();
-                        processSpd(spectrum.data);
-                    }
-                    break;
-                }
-                default:
-                {
-                    break;
-                }
+                throw ReadException(device.errorString().toStdString());
             }
+            const auto bytes = device.readAll();
+            if (bytes.isEmpty())
+            {
+                throw ReadException("Empty read");
+            }
+            m_received += bytes;
         }
-
-        return;
+    };
+    fill(6);
+    if (!m_received.startsWith("\xCC\x81"))
+    {
+        throw ReadException("Invalid message header");
     }
-
-    throw ReadException("Timeout"s);
+    const auto *header = reinterpret_cast<const uint8_t *>(m_received.constData());
+    const qsizetype length = header[2] | (header[3] << 8) | (header[4] << 16);
+    const auto type = static_cast<MessageType>(header[5]);
+    if (length < 9 || length > 19 + 9 + 2 * 65536)
+    {
+        throw ReadException("Invalid message length");
+    }
+    fill(length);
+    const QByteArrayView frame(m_received.constData(), length);
+    auto consume = qScopeGuard([&] { m_received.remove(0, length); });
+    if (!frame.endsWith("\r\n") || calculateChecksum(frame.first(length - 3)) != static_cast<uint8_t>(frame[length - 3]))
+    {
+        throw ReadException("Invalid message checksum or footer");
+    }
+    const auto message = parseMessage(type, frame.sliced(6, length - 9));
+    if (!message)
+    {
+        throw ReadException("Unexpected response type or payload length");
+    }
+    using enum TorchBearerWorker::MessageType;
+    switch (message->type)
+    {
+        case STOP:
+        {
+            if (m_exposure.aeInProgress)
+            {
+                m_exposure.aeInProgress = false;
+                emitNewExposureData();
+            }
+            break;
+        }
+        case GET_DEVICE_ID:
+        {
+            m_deviceId = get<Message::DeviceID>(message->data);
+            break;
+        }
+        case GET_RANGE:
+        {
+            const auto [minNm, maxNm] = get<Message::Range>(message->data);
+            m_minNm = minNm;
+            m_maxNm = maxNm;
+            break;
+        }
+        case GET_EXPOSURE_MODE:
+        {
+            m_exposureMode = get<ExposureMode>(message->data);
+            m_exposure.ae = (m_exposureMode.value() == ExposureMode::AUTOMATIC);
+            if (!m_exposure.ae)
+            {
+                m_exposure.aeInProgress = false;
+            }
+            emitNewExposureData();
+            break;
+        }
+        case GET_EXPOSURE:
+        {
+            m_exposure.time = get<Message::Exposure>(message->data) / 1e3;
+            emitNewExposureData();
+            break;
+        }
+        case GET_DATA:
+        {
+            if (!m_ignoreDataForSingleMeasurement)
+            {
+                const auto &spectrum = get<Message::Spectrum>(message->data);
+                m_exposure.aeInProgress = (spectrum.exposureStatus != ExposureStatus::NORMAL);
+                m_exposure.time = spectrum.exposureTime;
+                setCurrentDate();
+                emitNewExposureData();
+                const auto status = QMetaEnum::fromType<ExposureStatus>().valueToKey(int(spectrum.exposureStatus));
+                processSpd(spectrum.data, frame.toByteArray(), status ? QString::fromLatin1(status) : u"unknown"_s);
+            }
+            break;
+        }
+        default:
+        {
+            break;
+        }
+    }
+    return type;
 }

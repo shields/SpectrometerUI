@@ -67,6 +67,7 @@ public:
 
     Q_INVOKABLE void setLiked(const QString &id, qsizetype likedPos);
 
+    Q_INVOKABLE QString saveCapture();
     Q_INVOKABLE bool storeData(const QUrl &url);
 
     Q_INVOKABLE void setDataInternalCache(bool cache);

@@ -43,7 +43,7 @@ void SpectrometerWorker::emitNewExposureData()
     emit newExposureData(m_exposure);
 }
 
-void SpectrometerWorker::processSpd(const Data &spd)
+void SpectrometerWorker::processSpd(const Data &spd, QByteArray frame, QString status)
 {
     constexpr double luxMultiplier = 683.002;
     constexpr double scotopicMultiplier = 1700.06;
@@ -59,6 +59,12 @@ void SpectrometerWorker::processSpd(const Data &spd)
     }
 
     auto spdData = make_shared<SpdData>();
+    spdData->nativeSpd = spd;
+    spdData->exposureMs = m_exposure.time;
+    if (!frame.isEmpty())
+        spdData->exposureMode = m_exposure.ae ? u"automatic"_s : u"manual"_s;
+    spdData->deviceFrame = std::move(frame);
+    spdData->exposureStatus = std::move(status);
 
     if (minNm == m_minNm && maxNm == m_maxNm)
     {
@@ -99,7 +105,8 @@ void SpectrometerWorker::processSpd(const Data &spd)
         return;
     }
 
-    spdData->ee = ranges::fold_left(spdData->spd | views::values, 0.0, plus<double>());
+    for (double irradiance : spdData->spd | views::values)
+        spdData->ee += irradiance;
     spdData->peakWavelength = ranges::max_element(spdData->spd, {}, &Entry::second)->first;
 
     {

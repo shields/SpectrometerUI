@@ -69,7 +69,7 @@ private:
     optional<Message> parseMessage(MessageType message_type, const QByteArrayView data) const;
 
 private:
-    void readData(QIODevice &device);
+    MessageType readData(QIODevice &device);
 
 private:
     bool m_br = false;
@@ -78,6 +78,7 @@ private:
     const double m_maxAllowedAutoExposure = 2000.0;
 
     QString m_dev;
+    QByteArray m_received;
 
     bool m_openError = true;
 
