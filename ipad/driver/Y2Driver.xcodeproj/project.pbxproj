@@ -116,12 +116,16 @@
         00000000000000000000001E = {
             isa = XCBuildConfiguration;
             name = Debug;
-            buildSettings = {};
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+            };
         };
         00000000000000000000001F = {
             isa = XCBuildConfiguration;
             name = Release;
-            buildSettings = {};
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+            };
         };
         000000000000000000000020 = {
             isa = XCBuildConfiguration;

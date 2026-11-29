@@ -164,7 +164,7 @@ kern_return_t Y2Client::ExternalMethod(uint64_t selector, IOUserClientMethodArgu
         if (size == 0 || size > y2MaxTransfer)
             return kIOReturnBadArgument;
         memcpy(bytes, args->structureInput->getBytesNoCopy(), size);
-        const auto result = ivars->output->IO(ivars->buffer, size, &transferred, 1000);
+        const auto result = ivars->output->IO(ivars->buffer, static_cast<uint32_t>(size), &transferred, 1000);
         if (result == kIOReturnSuccess && transferred != size)
             return kIOReturnUnderrun;
         return result;
@@ -176,7 +176,7 @@ kern_return_t Y2Client::ExternalMethod(uint64_t selector, IOUserClientMethodArgu
     const auto timeout = args->scalarInput[0];
     if (timeout == 0 || timeout > 7500)
         return kIOReturnBadArgument;
-    const auto result = ivars->input->IO(ivars->buffer, ivars->packetSize, &transferred, timeout);
+    const auto result = ivars->input->IO(ivars->buffer, ivars->packetSize, &transferred, static_cast<uint32_t>(timeout));
     if (result != kIOReturnSuccess)
         return result;
     args->structureOutput = OSData::withBytes(bytes, transferred);
