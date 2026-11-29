@@ -4,14 +4,15 @@ This is an experimental direct-USB port of SpectrometerUI for an M-series iPad. 
 
 ## Build on a Mac
 
-Install Xcode 27 or later, CMake 3.31 or later, and Qt 6.12 for iOS with its matching macOS host tools, Qt Quick Controls and Shader Tools. Point `QT_IOS` at the iOS kit containing `bin/qt-cmake`. The iPad needs a version of iPadOS supported by that Qt kit. [Qt for iOS](https://doc.qt.io/qt-6/ios.html)
+Install Xcode 27 or later and CMake 3.31 or later. The first build downloads about 1.1 GB of Qt 6.12.1 archives for the iPad and matching macOS build tools. The script verifies each archive against its pinned SHA-256 checksum. The installed kits occupy about 9 GB in `build/ipad/qt/6.12.1/` and are shared by signed and unsigned builds. The iPad needs a version of iPadOS supported by the kit. [Qt for iOS](https://doc.qt.io/qt-6/ios.html)
 
 To compile the app and extension before setting up signing, run this from the repository root.
 
 ```sh
-export QT_IOS="$HOME/Qt/6.12.0/ios"
 ipad/build.sh --unsigned
 ```
+
+If you previously exported `QT_IOS`, run `unset QT_IOS` to use the pinned download. You can also set `QT_IOS` to an existing iOS device kit with Qt Quick Controls and Shader Tools. Set `QT_HOST_PATH` to its matching macOS kit if the iOS installation does not locate it automatically.
 
 For installation, choose an app identifier registered to your team. The driver uses the same identifier with `.driver` appended. The app profile must authorize DriverKit client communication. The extension profile must authorize DriverKit and USB transport for vendor `0x1a86`. The driver matches product `0x7523`, configuration 1, interface 0. These identifiers are shared by other CH340 serial devices. Connect only the intended Y2 during the test. [Apple’s iPadOS driver guide](https://developer.apple.com/documentation/driverkit/creating-drivers-for-ipados) · [USB transport entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.driverkit.transport.usb)
 

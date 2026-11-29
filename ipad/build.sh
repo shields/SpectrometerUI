@@ -1,6 +1,5 @@
 #!/bin/sh
 set -eu
-: "${QT_IOS:?Set the path to your Qt for iOS installation}"
 case "${1:-}" in
     --unsigned)
         Y2_APP_ID=${Y2_APP_ID:-org.example.SpectrometerUI}
@@ -23,7 +22,20 @@ xcodebuild -project "$src/ipad/driver/Y2Driver.xcodeproj" -target Y2Driver \
     -configuration Debug -sdk driverkit "$@" \
     "CONFIGURATION_BUILD_DIR=$out/driver" "SYMROOT=$out/driver-build" "OBJROOT=$out/driver-objects" \
     "Y2_APP_ID=$Y2_APP_ID"
-"$QT_IOS/bin/qt-cmake" -S "$src" -B "$out/app" -G Xcode \
+if [ -z "${QT_IOS:-}" ]; then
+    qt_version=6.12.1
+    qt_cache="$src/build/ipad/qt"
+    cmake "-DQT_CACHE=$qt_cache" "-DQT_VERSION=$qt_version" -P "$src/ipad/download-qt.cmake"
+    QT_IOS="$qt_cache/$qt_version/ios"
+    QT_HOST_PATH="$qt_cache/$qt_version/macos"
+fi
+toolchain="$(cd "$QT_IOS" && pwd)/lib/cmake/Qt6/qt.toolchain.cmake"
+fresh=
+if [ -f "$out/app/CMakeCache.txt" ] && ! grep -Fqx "CMAKE_TOOLCHAIN_FILE:FILEPATH=$toolchain" "$out/app/CMakeCache.txt"; then
+    fresh=--fresh
+fi
+cmake ${fresh:+"$fresh"} -S "$src" -B "$out/app" -G Xcode \
+    "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=$toolchain" ${QT_HOST_PATH:+"-DQT_HOST_PATH=$QT_HOST_PATH"} \
     -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 \
     "-DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM=$Y2_TEAM" \
     "-DY2_APP_ID=$Y2_APP_ID" "-DY2_DRIVER_BUNDLE=$out/driver/Y2Driver.dext"

@@ -1,0 +1,8 @@
+macos e62976c77ce878b1aa04eac204a5e77eafe08cba7aae7fbf545f00b7df12978c desktop/qt6_6121/qt6_6121/qt.qt6.6121.clang_64/6.12.1-0-202611180803qtbase-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z
+macos 08f53c1a370e2f86f9bc5f7c6b4987b385069f1573fc20555208b54040415106 desktop/qt6_6121/qt6_6121/qt.qt6.6121.clang_64/6.12.1-0-202611180803qtdeclarative-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z
+macos d60e2e4791fdbaba2a0484c946e4ac8645caec71182252739f93b064ad1ede54 desktop/qt6_6121/qt6_6121/qt.qt6.6121.addons.qtshadertools.clang_64/6.12.1-0-202611180803qtshadertools-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z
+macos ea786535052c13deea2a54124572df363a5c29d4de0908995f13ce2130df3860 desktop/qt6_6121/qt6_6121/qt.qt6.6121.clang_64/6.12.1-0-202611180803qtsvg-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z
+ios 91a933b6c03fafcf641370284b483eed1f7f4be02bf03670eb6faff972f58b19 ios/qt6_6121/qt6_6121_device/qt.qt6.6121.qtforios.device/6.12.1-0-202611180803qtbase-MacOS-MacOS_26-Clang-IOS-IOS_ANY-ARM64-Device.7z
+ios 81da0c1c916a45009a4617e35b40964a6ed93f16b6ca9bba0eef80e6632d0f94 ios/qt6_6121/qt6_6121_device/qt.qt6.6121.qtforios.device/6.12.1-0-202611180803qtdeclarative-MacOS-MacOS_26-Clang-IOS-IOS_ANY-ARM64-Device.7z
+ios 20cabd011e11d5ac50953b59a2667beaf83010191ac3104e990dfa6512168d22 ios/qt6_6121/qt6_6121_device/qt.qt6.6121.addons.qtshadertools.ios_device/6.12.1-0-202611180803qtshadertools-MacOS-MacOS_26-Clang-IOS-IOS_ANY-ARM64-Device.7z
+ios 571fe58f4eb6fdae2a2c10c3dbda18da11a952f82823b3a40bd66e97629eabfb ios/qt6_6121/qt6_6121_device/qt.qt6.6121.qtforios.device/6.12.1-0-202611180803qtsvg-MacOS-MacOS_26-Clang-IOS-IOS_ANY-ARM64-Device.7z
