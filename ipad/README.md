@@ -27,7 +27,27 @@ open build/ipad/device/app/SpectrometerUI.xcodeproj
 
 Choose the SpectrometerUI scheme and your connected iPad, then run it. Enable Developer Mode on the iPad if prompted. The build script uses Xcode automatic signing with your selected team. A provisioning error naming a missing entitlement needs to be resolved against the corresponding app or driver profile. [DriverKit provisioning](https://developer.apple.com/documentation/driverkit/requesting-entitlements-for-driverkit-development)
 
+## TestFlight with Developer Mode off
+
+For the SwiftUI app, register the app bundle ID and its `.driver` extension ID with your team. The app needs **Communicates with Drivers** and the extension needs Apple’s distribution grant for **DriverKit** and **DriverKit USB Transport** covering the Y2’s CH340 (`0x1a86:0x7523`). Check `ipad/driver/Driver.entitlements` against the USB entitlement Apple grants your team. The driver’s hardware matching rules are in `ipad/driver/Info.plist`. [Request DriverKit entitlements](https://developer.apple.com/system-extensions/) · [Apple’s Xcode 27 signing instructions](https://developer.apple.com/forums/thread/809202)
+
+Create an iOS app record in App Store Connect using the app bundle ID. On your Mac, set `Y2_TEAM` and `Y2_APP_ID` as above. Choose a new build number for each upload, then create the signed Release archive.
+
+```sh
+export Y2_BUILD_NUMBER=1
+ipad/build.sh --swiftui --archive
+open build/ipad/device-swiftui-archive/SpectrometerUI.xcarchive
+```
+
+The script builds the Release driver and checks for it inside the archived app. In Xcode Organizer, validate the archive and choose **Distribute App → TestFlight Internal Only** to upload. After processing, add the build and your account to an internal TestFlight group. Install it from TestFlight on your M-series iPad with Developer Mode off. [Internal TestFlight testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers) · [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
+
+While awaiting the grant, `ipad/build.sh --swiftui --archive --unsigned` checks Release packaging locally and writes a separate archive under `build/ipad/unsigned-swiftui-archive/`. TestFlight requires a signed upload.
+
 ## Read and save a measurement
+
+In the SwiftUI app, enable **Y2Driver** in iPad Settings under **Drivers**, connect the Y2 directly by USB, and tap **Start live**. Tap **Save capture…** and choose a folder in Files. The app writes the selected reading and its report under `Captures/` in that folder.
+
+### Qt app
 
 1. On the iPad, enable Y2Driver under **Settings → General → Drivers**. Disconnect the Mac and plug the spectrometer into the iPad with a USB data cable.
 2. In SpectrometerUI choose **Open → Spectrometer device**, accept the range, then select **Single**. Check that the device ID begins with `Y2` and the plot responds to a change in illumination under **Continuous**.

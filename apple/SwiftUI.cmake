@@ -7,6 +7,7 @@ target_link_libraries(Y2Core PRIVATE Qt6::Core)
 
 if(IOS)
     target_sources(Y2Core PRIVATE ipad/Y2Device.cpp)
+    set_target_properties(Y2Core PROPERTIES XCODE_ATTRIBUTE_SKIP_INSTALL YES)
     target_link_libraries(Y2Core PRIVATE "-framework IOKit")
 else()
     find_package(Qt6 REQUIRED COMPONENTS SerialPort)

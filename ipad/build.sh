@@ -2,11 +2,15 @@
 set -eu
 swiftui=OFF
 variant=device
+action=build
+configuration=Debug
+build_number=${Y2_BUILD_NUMBER:-1}
 for arg do
     case "$arg" in
         --unsigned) variant=unsigned ;;
         --swiftui) swiftui=ON ;;
-        *) echo "Usage: ipad/build.sh [--swiftui] [--unsigned]" >&2; exit 2 ;;
+        --archive) action=archive; configuration=Release ;;
+        *) echo "Usage: ipad/build.sh [--swiftui] [--unsigned] [--archive]" >&2; exit 2 ;;
     esac
 done
 if [ "$variant" = unsigned ]; then
@@ -23,11 +27,14 @@ out="$src/build/ipad/$variant"
 if [ "$swiftui" = ON ]; then
     out="$out-swiftui"
 fi
+if [ "$action" = archive ]; then
+    out="$out-archive"
+fi
 mkdir -p "$out"
 xcodebuild -project "$src/ipad/driver/Y2Driver.xcodeproj" -target Y2Driver \
-    -configuration Debug -sdk driverkit "$@" \
+    -configuration "$configuration" -sdk driverkit "$@" \
     "CONFIGURATION_BUILD_DIR=$out/driver" "SYMROOT=$out/driver-build" "OBJROOT=$out/driver-objects" \
-    "Y2_APP_ID=$Y2_APP_ID"
+    "Y2_APP_ID=$Y2_APP_ID" "CURRENT_PROJECT_VERSION=$build_number"
 if [ -z "${QT_IOS:-}" ]; then
     qt_version=6.12.1
     qt_cache="$src/build/ipad/qt"
@@ -46,6 +53,23 @@ cmake ${fresh:+"$fresh"} -S "$src" -B "$out/app" -G Xcode \
     -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 \
     "-DBUILD_SWIFTUI=$swiftui" \
     "-DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM=$Y2_TEAM" \
-    "-DY2_APP_ID=$Y2_APP_ID" "-DY2_DRIVER_BUNDLE=$out/driver/Y2Driver.dext"
+    "-DY2_APP_ID=$Y2_APP_ID" "-DY2_BUILD_NUMBER=$build_number" "-DY2_DRIVER_BUNDLE=$out/driver/Y2Driver.dext"
+if [ "$action" = archive ]; then
+    archive="$out/SpectrometerUI.xcarchive"
+    set -- "$@" -archivePath "$archive"
+fi
 xcodebuild -project "$out/app/SpectrometerUI.xcodeproj" -scheme SpectrometerUI \
-    -configuration Debug -destination 'generic/platform=iOS' "$@" build
+    -configuration "$configuration" -destination 'generic/platform=iOS' "$@" "$action"
+if [ "$action" = archive ]; then
+    app_path=$(plutil -extract ApplicationProperties.ApplicationPath raw -o - "$archive/Info.plist")
+    app="$archive/Products/$app_path"
+    driver=$(find "$app" -type d -name Y2Driver.dext)
+    if [ -z "$driver" ] || [ ! -x "$driver/Y2Driver" ]; then
+        echo "Missing embedded Y2Driver in $app" >&2
+        exit 1
+    fi
+    if [ "$variant" = device ]; then
+        codesign --verify --deep --strict "$app"
+    fi
+    printf 'Created %s\n' "$archive"
+fi

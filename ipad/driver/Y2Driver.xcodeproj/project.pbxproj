@@ -124,6 +124,7 @@
             name = Debug;
             buildSettings = {
                 ALWAYS_SEARCH_USER_PATHS = NO;
+                CURRENT_PROJECT_VERSION = 1;
             };
         };
         00000000000000000000001F = {
@@ -131,6 +132,7 @@
             name = Release;
             buildSettings = {
                 ALWAYS_SEARCH_USER_PATHS = NO;
+                CURRENT_PROJECT_VERSION = 1;
             };
         };
         000000000000000000000020 = {
