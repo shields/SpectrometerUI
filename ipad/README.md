@@ -2,6 +2,8 @@
 
 This is an experimental direct-USB port of SpectrometerUI for an M-series iPad. The Qt app talks to an embedded USBDriverKit extension. The extension opens the CH340 USB interface at 115200 baud, 8N1. The app queries the instrument ID, wavelength range and exposure before starting a measurement. The physical USB path still needs testing on an iPad.
 
+The optional SwiftUI app shares the Mac app’s chart, capture controls, and measurement engine. Build it on your Mac with `ipad/build.sh --swiftui --unsigned`. This produces the unsigned app under `build/ipad/unsigned-swiftui/`. The signed development variant uses `ipad/build.sh --swiftui` and `build/ipad/device-swiftui/`. Running a development build on the iPad requires Developer Mode. TestFlight distribution requires the team’s approved DriverKit USB distribution entitlement and distribution profiles. [Apple’s DriverKit signing guide](https://developer.apple.com/forums/thread/809202)
+
 ## Build on a Mac
 
 Install Xcode 27 or later and CMake 3.31 or later. The first build downloads about 1.1 GB of Qt 6.12.1 archives for the iPad and matching macOS build tools. The script verifies each archive against its pinned SHA-256 checksum. The installed kits occupy about 9 GB in `build/ipad/qt/6.12.1/` and are shared by signed and unsigned builds. The iPad needs a version of iPadOS supported by the kit. [Qt for iOS](https://doc.qt.io/qt-6/ios.html)

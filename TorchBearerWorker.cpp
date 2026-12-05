@@ -49,12 +49,15 @@ TorchBearerWorker::TorchBearerWorker(QObject *parent)
 }
 TorchBearerWorker::~TorchBearerWorker()
 {
-    {
-        scoped_lock locker(m_mutex);
-        m_br = true;
-        m_cv.notify_all();
-    }
+    requestClose();
     wait();
+}
+
+void TorchBearerWorker::requestClose()
+{
+    scoped_lock locker(m_mutex);
+    m_br = true;
+    m_cv.notify_all();
 }
 
 bool TorchBearerWorker::setParam(const QString &key, const QVariant &value)
@@ -208,7 +211,7 @@ void TorchBearerWorker::run()
             throw runtime_error("Unable to get the device ID");
         }
 
-#ifdef Q_OS_IOS
+#if defined(Q_OS_IOS) || defined(Y2_NATIVE_UI)
         if (!m_deviceId.startsWith(u"Y2"_sv))
         {
             throw runtime_error("The connected serial device did not identify as a Y2 spectrometer");

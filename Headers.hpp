@@ -18,14 +18,20 @@
 
 #ifndef ALGORITHM_TESTS
 
-# include <QQmlApplicationEngine>
+# ifdef Y2_NATIVE_UI
+#  include <QMetaEnum>
+#  include <QDateTime>
+#  include <QVariant>
+# else
+#  include <QQmlApplicationEngine>
 
-# include <QColorSpace>
-# include <QStyleHints>
-# include <QClipboard>
+#  include <QColorSpace>
+#  include <QStyleHints>
+#  include <QClipboard>
 
-# include <QQuickWindow>
-# include <QQuickStyle>
+#  include <QQuickWindow>
+#  include <QQuickStyle>
+# endif
 
 # ifdef USE_QT_SERIAL_PORT
 #  include <QSerialPortInfo>
@@ -46,6 +52,9 @@
 #endif
 
 #include <algorithm>
+#include <condition_variable>
+#include <optional>
+#include <variant>
 #include <numbers>
 #include <ranges>
 #include <thread>
@@ -71,6 +80,8 @@ struct XYZ
 
 #else
 
+#ifndef Y2_NATIVE_UI
 #include <QtQml/qqmlregistration.h>
+#endif
 
 #endif

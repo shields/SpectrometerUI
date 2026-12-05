@@ -1,9 +1,12 @@
+#include <QtTest>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "Capture.hpp"
+#include "apple/Y2Session.h"
 #include "TorchBearerWorker.hpp"
 #include <QSocketNotifier>
 #include <QTemporaryDir>
 #include <QTimer>
-#include <QtTest>
 #include <fcntl.h>
 #include <unistd.h>
 #include <termios.h>
@@ -54,14 +57,18 @@ private slots:
     void replay_data()
     {
         QTest::addColumn<QString>("error");
-        QTest::newRow("complete") << QString();
-        QTest::newRow("short") << u"Spectrum length"_s;
-        QTest::newRow("corrupt") << u"checksum"_s;
+        QTest::addColumn<bool>("native");
+        QTest::newRow("complete") << QString() << false;
+        QTest::newRow("native") << QString() << true;
+        QTest::newRow("native-error") << u"checksum"_s << true;
+        QTest::newRow("short") << u"Spectrum length"_s << false;
+        QTest::newRow("corrupt") << u"checksum"_s << false;
     }
 
     void replay()
     {
         QFETCH(QString, error);
+        QFETCH(bool, native);
         QTemporaryDir output;
         QVERIFY(output.isValid());
         QFile master;
@@ -135,36 +142,82 @@ private slots:
             }
         });
 
-        QPointer<TorchBearerWorker> worker = new TorchBearerWorker;
-        worker->setParam(u"device"_s, port);
-        worker->setParam(u"min"_s, 470);
-        worker->setParam(u"max"_s, 630);
-        int received = 0;
         QString failure;
         QString capture;
-        bool stopped = false;
-        QObject::connect(worker, &SpectrometerWorker::newSpdData, &ready, [&](const shared_ptr<SpdData> &data) {
-            if (data->deviceId.isEmpty())
-                return;
-            if (data->nativeSpd.isEmpty())
-                worker->setParam(u"running"_s, u"continuous"_s);
-            else if (++received == 2)
+        if (native)
+        {
+            unique_ptr<Y2Session, decltype(&y2_close)> session(y2_open(qUtf8Printable(port)), y2_close);
+            unique_ptr<Y2Reading, decltype(&y2_release_reading)> selected(nullptr, y2_release_reading);
+            auto received = [&] {
+                if (auto frame = y2_take_reading(session.get()))
+                    selected.reset(frame);
+                return selected && y2_sample(selected.get(), 0).irradiance == double(1000 / 1e6f);
+            };
+            QTRY_VERIFY_WITH_TIMEOUT(received() || y2_finished(session.get()), 12000);
+            if (error.isEmpty())
             {
-                QCOMPARE(data->spd.size(), 161);
-                capture = Capture::save(*data, output.path());
-                worker->setParam(u"running"_s, QVariant());
-                send(actual);
+                QVERIFY(selected);
+                const auto info = y2_reading_info(selected.get());
+                QCOMPARE(info.count, 661u);
+                QCOMPARE(info.device, "Y21B7W10034CCPD");
+                QCOMPARE(info.exposure_ms, 30.);
+                QCOMPARE(y2_sample(selected.get(), 660).wavelength, 1000.);
+                send(baseline);
+                bool advanced = false;
+                auto nextFrame = [&] {
+                    if (auto frame = y2_take_reading(session.get()))
+                    {
+                        advanced = y2_sample(frame, 0).irradiance == 0.;
+                        y2_release_reading(frame);
+                    }
+                    return advanced;
+                };
+                QTRY_VERIFY_WITH_TIMEOUT(nextFrame(), 3000);
+                y2_stop(session.get());
+                send(baseline);
             }
-        });
-        QObject::connect(worker, &SpectrometerWorker::commandsFinished, &ready, [&] {
-            if (received >= 2)
-                stopped = true;
-        });
-        QObject::connect(worker, &SpectrometerWorker::errorMesssage, &ready, [&](const QString &msg) { failure = msg; });
-        worker->begin();
-        QTRY_VERIFY_WITH_TIMEOUT(stopped || !failure.isEmpty(), 12000);
-        if (worker)
-            delete worker.data();
+            QTRY_VERIFY_WITH_TIMEOUT(y2_finished(session.get()), 12000);
+            failure = QString::fromUtf8(y2_error(session.get()));
+            session.reset();
+            if (error.isEmpty())
+            {
+                const char *saveError = nullptr;
+                const auto folder = y2_save_reading(selected.get(), qUtf8Printable(output.path()), &saveError);
+                QVERIFY2(folder, saveError);
+                capture = QFileInfo(QString::fromUtf8(folder)).fileName();
+            }
+        }
+        else
+        {
+            QPointer<TorchBearerWorker> worker = new TorchBearerWorker;
+            worker->setParam(u"device"_s, port);
+            worker->setParam(u"min"_s, 470);
+            worker->setParam(u"max"_s, 630);
+            int received = 0;
+            bool stopped = false;
+            QObject::connect(worker, &SpectrometerWorker::newSpdData, &ready, [&](const shared_ptr<SpdData> &data) {
+                if (data->deviceId.isEmpty())
+                    return;
+                if (data->nativeSpd.isEmpty())
+                    worker->setParam(u"running"_s, u"continuous"_s);
+                else if (++received == 2)
+                {
+                    QCOMPARE(data->spd.size(), 161);
+                    capture = Capture::save(*data, output.path());
+                    worker->setParam(u"running"_s, QVariant());
+                    send(actual);
+                }
+            });
+            QObject::connect(worker, &SpectrometerWorker::commandsFinished, &ready, [&] {
+                if (received >= 2)
+                    stopped = true;
+            });
+            QObject::connect(worker, &SpectrometerWorker::errorMesssage, &ready, [&](const QString &msg) { failure = msg; });
+            worker->begin();
+            QTRY_VERIFY_WITH_TIMEOUT(stopped || !failure.isEmpty(), 12000);
+            if (worker)
+                delete worker.data();
+        }
 
         if (!error.isEmpty())
         {

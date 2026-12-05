@@ -48,6 +48,7 @@ public:
 public:
     TorchBearerWorker(QObject *parent = nullptr);
     ~TorchBearerWorker();
+    void requestClose();
 
     bool setParam(const QString &key, const QVariant &value) override;
 

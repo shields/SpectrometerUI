@@ -22,6 +22,39 @@ else()
     option(USE_QT_SERIAL_PORT "Use QSerialPort" ON)
 endif()
 
+set(MEASUREMENT_FILES
+    Headers.hpp
+    BlackBody.hpp BlackBody.cpp
+    Exposure.hpp
+    SpdData.hpp
+    Capture.hpp Capture.cpp
+    SpectrometerWorker.hpp SpectrometerWorker.cpp
+    TorchBearerWorker.hpp TorchBearerWorker.cpp
+    DataSeqIterp.hpp
+    Cri.cpp Cri.hpp
+    CriData.cpp CriData.hpp
+    Tm30.cpp Tm30.hpp
+    Tm30Data.cpp Tm30Data.hpp
+    BlueLightHazardData.cpp BlueLightHazardData.hpp
+    LuminousEfficiencyData.cpp LuminousEfficiencyData.hpp
+    ErythemalActionData.cpp ErythemalActionData.hpp
+    VitaminDActionData.cpp VitaminDActionData.hpp
+    CieXyz1931TwoDegData.cpp CieXyz1931TwoDegData.hpp
+    CieXyz1964TenDegData.cpp CieXyz1964TenDegData.hpp
+    CieDIlluminantData.cpp CieDIlluminantData.hpp
+    ScotopicEfficiencyData.cpp ScotopicEfficiencyData.hpp
+    MelanopicActionData.cpp MelanopicActionData.hpp
+    Ohno2013.hpp Ohno2013.cpp
+    Helpers.hpp Helpers.cpp
+    CMF10deg.inc
+)
+
+option(BUILD_SWIFTUI "Build the native Apple user interface" OFF)
+if(BUILD_SWIFTUI)
+    include(apple/SwiftUI.cmake)
+    return()
+endif()
+
 find_package(Qt6 6.11 REQUIRED COMPONENTS QuickControls2 ShaderTools)
 if(USE_QT_SERIAL_PORT)
     find_package(Qt6 REQUIRED COMPONENTS SerialPort)
@@ -52,32 +85,6 @@ else()
     unset(MAYBE_DISCARD_QML_CONTENTS)
 endif()
 
-set(MEASUREMENT_FILES
-    Headers.hpp
-    BlackBody.hpp BlackBody.cpp
-    Exposure.hpp
-    SpdData.hpp
-    Capture.hpp Capture.cpp
-    SpectrometerWorker.hpp SpectrometerWorker.cpp
-    TorchBearerWorker.hpp TorchBearerWorker.cpp
-    DataSeqIterp.hpp
-    Cri.cpp Cri.hpp
-    CriData.cpp CriData.hpp
-    Tm30.cpp Tm30.hpp
-    Tm30Data.cpp Tm30Data.hpp
-    BlueLightHazardData.cpp BlueLightHazardData.hpp
-    LuminousEfficiencyData.cpp LuminousEfficiencyData.hpp
-    ErythemalActionData.cpp ErythemalActionData.hpp
-    VitaminDActionData.cpp VitaminDActionData.hpp
-    CieXyz1931TwoDegData.cpp CieXyz1931TwoDegData.hpp
-    CieXyz1964TenDegData.cpp CieXyz1964TenDegData.hpp
-    CieDIlluminantData.cpp CieDIlluminantData.hpp
-    ScotopicEfficiencyData.cpp ScotopicEfficiencyData.hpp
-    MelanopicActionData.cpp MelanopicActionData.hpp
-    Ohno2013.hpp Ohno2013.cpp
-    Helpers.hpp Helpers.cpp
-    CMF10deg.inc
-)
 set(BACKEND_FILES
     ${MEASUREMENT_FILES}
     Application.cpp Application.hpp
@@ -278,7 +285,7 @@ if(BUILD_TESTS)
     add_test(NAME AlgorithmTests COMMAND $<TARGET_FILE:AlgorithmTests>)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND USE_QT_SERIAL_PORT)
-        add_executable(CaptureReplay tests/CaptureReplay.cpp ${MEASUREMENT_FILES})
+        add_executable(CaptureReplay tests/CaptureReplay.cpp apple/Y2Session.cpp ${MEASUREMENT_FILES})
         target_precompile_headers(CaptureReplay PRIVATE <QtTest/QtTest> Headers.hpp)
         target_include_directories(CaptureReplay PRIVATE ${CMAKE_SOURCE_DIR})
         target_link_libraries(CaptureReplay PRIVATE Qt6::QuickControls2 Qt6::SerialPort Qt6::Test)

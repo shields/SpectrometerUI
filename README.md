@@ -3,9 +3,24 @@ Spectrometer UI
 
 A small desktop application (C++23 and QML) providing a user interface for spectrometer measurements. The project can communicate with devices either via Qt's QSerialPort or directly through libusb. It computes TM-30 and CRI colour rendering metrics, among others.
 
+The native SwiftUI app for macOS displays a live Y2 spectrum and saves full-resolution captures with TM-30 reports. [Build and run on a Mac](#native-macos-app)
+
 The [experimental iPad port](ipad/README.md) adds direct USB support for the Torch Bearer Y2 and a shareable capture with a TM-30 report.
 
 ![Screenshot](screenshots/screenshot.webp)
+
+## Native macOS app
+
+On a Mac with Xcode 27 and CMake 3.31 or newer, run these commands from the checkout. The script downloads and checks the pinned Qt 6.12.1 macOS libraries for the measurement engine, bundles them with the app, and signs it locally. An Apple Developer team is optional for this local Mac build.
+
+```sh
+./macos/build.sh
+open build/macos/app/Release/SpectrometerUI.app
+```
+
+Connect the Y2 to the Mac by USB. Choose **Refresh**, select its USB serial port, and click **Start live**. If you’re unsure which port is the Y2, compare the list before and after plugging it in. **Stop** ends acquisition and keeps the last spectrum available.
+
+Choose **Save capture…** to freeze the displayed reading for export while live acquisition continues. Pick a destination folder. Inside `Captures/`, each measurement has its own folder with the full `spectrum.csv`, original `device-frame.bin`, exposure and timestamp in `measurement.json`, and a self-contained TM-30-18 `report.html`. **Show in Finder** selects the saved folder so you can share the whole capture.
 
 ## Requirements
 
