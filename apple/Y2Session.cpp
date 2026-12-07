@@ -29,6 +29,7 @@ struct Y2Session
 
 namespace {
 
+vector<Y2Session *> openSessions;
 vector<Y2Session *> closedSessions;
 
 void deleteFinishedSessions()
@@ -94,6 +95,7 @@ Y2Session *y2_open(const char *port)
             session->error = error.toUtf8();
         }, Qt::DirectConnection);
     worker->begin();
+    openSessions.push_back(session);
     return session;
 }
 
@@ -118,8 +120,20 @@ void y2_close(Y2Session *session)
 {
     if (session->worker)
         session->worker->requestClose();
+    erase(openSessions, session);
     closedSessions.push_back(session);
     deleteFinishedSessions();
+}
+
+void y2_stop_all()
+{
+    ranges::for_each(openSessions, y2_stop);
+}
+
+int y2_all_finished()
+{
+    deleteFinishedSessions();
+    return closedSessions.empty() && ranges::all_of(openSessions, y2_finished);
 }
 
 Y2Reading *y2_take_reading(Y2Session *session)

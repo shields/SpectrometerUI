@@ -130,8 +130,11 @@ private slots:
         bool streaming = streamingAtOpen;
         bool stopping = false;
         bool stopLost = false;
+        bool stoppedWhileLive = false;
         bool sending = false;
+        bool sendingSteadily = false;
         QElapsedTimer sendingFor;
+        QElapsedTimer sinceChunk;
         QByteArray heldReplies;
         QByteArray outgoing;
         bool outgoingIsLast = false;
@@ -139,6 +142,8 @@ private slots:
         pacer.setInterval(5);
         QObject::connect(&pacer, &QTimer::timeout, &ready, [&] {
             constexpr qsizetype chunk = 70;
+            if (sinceChunk.restart() >= 20)
+                sendingSteadily = false;
             send(outgoing.first(min(chunk, outgoing.size())));
             outgoing.remove(0, chunk);
             if (!outgoing.isEmpty())
@@ -151,7 +156,9 @@ private slots:
         });
         auto transmit = [&](const QByteArray &frame, bool last) {
             sending = true;
+            sendingSteadily = true;
             sendingFor.start();
+            sinceChunk.start();
             outgoing = frame;
             outgoingIsLast = last;
             pacer.start();
@@ -167,7 +174,10 @@ private slots:
             transmit(silentStop ? baseline : response(4, baseline.mid(6, baseline.size() - 9)), true);
         });
         if (streamingAtOpen)
+        {
+            transmit(baseline, false);
             staleStream.start(300);
+        }
         QObject::connect(&ready, &QSocketNotifier::activated, this, [&] {
             char bytes[256];
             const auto n = ::read(fd, bytes, sizeof(bytes));
@@ -190,7 +200,8 @@ private slots:
                     sum += uint8_t(b);
                 QCOMPARE(sum, uint8_t(command[size - 3]));
                 QVERIFY2(!streaming || size == 9, "A command with a payload desynchronizes a streaming Y2");
-                QVERIFY2(!sending || sendingFor.elapsed() < 50, "A command reached the Y2 while it was sending a spectrum");
+                const bool steady = sendingSteadily && sinceChunk.elapsed() < 20;
+                QVERIFY2(!sending || !steady || sendingFor.elapsed() < 50, "A command reached the Y2 while it was sending a spectrum");
                 if (streaming && command[5] != 4 && !(lostStop && staleStream.isActive() && !stopping))
                     continue;
                 QByteArray payload;
@@ -211,6 +222,7 @@ private slots:
                             stopping = true;
                             if (!staleStream.isActive())
                             {
+                                stoppedWhileLive = true;
                                 QTimer::singleShot(20, &ready, [&] {
                                     send(response(4, baseline.mid(6, baseline.size() - 9)));
                                     streaming = stopping = false;
@@ -233,6 +245,15 @@ private slots:
                     send(response(command[5], payload));
             }
         });
+        if (streamingAtOpen)
+        {
+            QSocketNotifier unread(slave.handle(), QSocketNotifier::Read);
+            QObject::connect(&unread, &QSocketNotifier::activated, &ready, [&] {
+                char bytes[4096];
+                QVERIFY(::read(slave.handle(), bytes, sizeof(bytes)) > 0);
+            });
+            QTest::qWait(360);
+        }
 
         QString failure;
         QString capture;
@@ -265,8 +286,10 @@ private slots:
                     return advanced;
                 };
                 QTRY_VERIFY_WITH_TIMEOUT(nextFrame(), 3000);
-                y2_stop(session.get());
+                y2_stop_all();
                 send(baseline);
+                QTRY_VERIFY_WITH_TIMEOUT(y2_all_finished(), 12000);
+                QVERIFY(stoppedWhileLive);
             }
             QTRY_VERIFY_WITH_TIMEOUT(y2_finished(session.get()), 12000);
             failure = QString::fromUtf8(y2_error(session.get()));

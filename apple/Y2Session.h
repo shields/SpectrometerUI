@@ -27,6 +27,8 @@ void y2_stop(Y2Session *session);
 int y2_finished(const Y2Session *session);
 const char *y2_error(Y2Session *session);
 void y2_close(Y2Session *session);
+void y2_stop_all(void);
+int y2_all_finished(void);
 
 Y2Reading *y2_take_reading(Y2Session *session);
 Y2ReadingInfo y2_reading_info(const Y2Reading *reading);

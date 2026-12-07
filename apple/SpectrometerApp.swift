@@ -3,6 +3,30 @@ import SwiftUI
 import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
+
+@MainActor private func stopAllSessions() async {
+    y2_stop_all()
+    let deadline = ContinuousClock.now + .seconds(16)
+    while y2_all_finished() == 0 && ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+}
+
+#if os(macOS)
+@MainActor private final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        y2_stop_all()
+        if y2_all_finished() != 0 { return .terminateNow }
+        Task {
+            await stopAllSessions()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
 #endif
 
 @MainActor private struct SpectrumView: View {
@@ -10,6 +34,7 @@ import AppKit
     @State private var exporting: Reading?
     @State private var chooseFolder = false
     @State private var saved: URL?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -95,10 +120,25 @@ import AppKit
             }
         }
         .onDisappear { instrument.stop() }
+        #if os(iOS)
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background else { return }
+            instrument.stop()
+            let task = UIApplication.shared.beginBackgroundTask(withName: "Stop the Y2", expirationHandler: nil)
+            Task {
+                await stopAllSessions()
+                UIApplication.shared.endBackgroundTask(task)
+            }
+        }
+        #endif
     }
 }
 
 @main struct SpectrometerApp: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
+
     var body: some Scene {
         #if os(macOS)
         Window("Spectrometer", id: "spectrum") {
