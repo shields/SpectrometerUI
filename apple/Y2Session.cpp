@@ -74,6 +74,10 @@ const char *y2_serial_ports()
 
 Y2Session *y2_open(const char *port)
 {
+#ifdef USE_QT_SERIAL_PORT
+    if (!port || !*port)
+        return nullptr;
+#endif
     initializeQt();
     deleteFinishedSessions();
     auto session = new Y2Session;

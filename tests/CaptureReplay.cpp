@@ -9,6 +9,7 @@
 #include <QElapsedTimer>
 #include <QTimer>
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/select.h>
 #include <unistd.h>
 #include <termios.h>
@@ -51,6 +52,31 @@ static QByteArray readFile(const QDir &dir, const QString &name)
     return file.open(QFile::ReadOnly) ? file.readAll() : QByteArray();
 }
 
+struct FakePort
+{
+    QFile master;
+    QFile slave;
+    int fd = -1;
+    QString name;
+};
+
+static void openFakePort(FakePort &port)
+{
+    port.fd = posix_openpt(O_RDWR | O_NOCTTY);
+    QVERIFY(port.fd >= 0);
+    QCOMPARE(fcntl(port.fd, F_SETFL, fcntl(port.fd, F_GETFL) | O_NONBLOCK), 0);
+    QVERIFY(port.master.open(port.fd, QIODevice::ReadWrite | QIODevice::Unbuffered, QFileDevice::AutoCloseHandle));
+    QCOMPARE(grantpt(port.fd), 0);
+    QCOMPARE(unlockpt(port.fd), 0);
+    port.name = QString::fromLocal8Bit(ptsname(port.fd));
+    port.slave.setFileName(port.name);
+    QVERIFY(port.slave.open(QIODevice::ReadWrite));
+    termios settings{};
+    QCOMPARE(tcgetattr(port.slave.handle(), &settings), 0);
+    cfmakeraw(&settings);
+    QCOMPARE(tcsetattr(port.slave.handle(), TCSANOW, &settings), 0);
+}
+
 class CaptureReplay : public QObject
 {
     Q_OBJECT
@@ -64,16 +90,20 @@ private slots:
         QTest::addColumn<bool>("silentStop");
         QTest::addColumn<bool>("lostStop");
         QTest::addColumn<int>("damagedFrames");
-        QTest::newRow("complete") << QString() << false << false << false << false << 0;
-        QTest::newRow("native") << QString() << true << false << false << false << 0;
-        QTest::newRow("native-damaged") << QString() << true << false << false << false << 1;
-        QTest::newRow("native-damaged-repeatedly") << u"checksum"_s << true << false << false << false << 3;
-        QTest::newRow("short") << u"Spectrum length"_s << false << false << false << false << 0;
-        QTest::newRow("damaged") << QString() << false << false << false << false << 2;
-        QTest::newRow("streaming") << QString() << false << true << false << false << 0;
-        QTest::newRow("native-streaming") << QString() << true << true << false << false << 0;
-        QTest::newRow("native-streaming-silent-stop") << QString() << true << true << true << false << 0;
-        QTest::newRow("native-streaming-lost-stop") << QString() << true << true << false << true << 0;
+        QTest::addColumn<bool>("falseHeader");
+        QTest::newRow("complete") << QString() << false << false << false << false << 0 << false;
+        QTest::newRow("native") << QString() << true << false << false << false << 0 << false;
+        QTest::newRow("native-damaged") << QString() << true << false << false << false << 1 << false;
+        QTest::newRow("native-damaged-false-header") << QString() << true << false << false << false << 1 << true;
+        QTest::newRow("native-damaged-repeatedly") << u"checksum"_s << true << false << false << false << 3 << false;
+        QTest::newRow("short") << u"Spectrum length"_s << false << false << false << false << 0 << false;
+        QTest::newRow("damaged") << QString() << false << false << false << false << 2 << false;
+        QTest::newRow("silent-stop") << QString() << false << false << true << false << 0 << false;
+        QTest::newRow("native-silent-stop") << QString() << true << false << true << false << 0 << false;
+        QTest::newRow("streaming") << QString() << false << true << false << false << 0 << false;
+        QTest::newRow("native-streaming") << QString() << true << true << false << false << 0 << false;
+        QTest::newRow("native-streaming-silent-stop") << QString() << true << true << true << false << 0 << false;
+        QTest::newRow("native-streaming-lost-stop") << QString() << true << true << false << true << 0 << false;
     }
 
     void replay()
@@ -84,26 +114,20 @@ private slots:
         QFETCH(bool, silentStop);
         QFETCH(bool, lostStop);
         QFETCH(int, damagedFrames);
+        QFETCH(bool, falseHeader);
         QTemporaryDir output;
         QVERIFY(output.isValid());
-        QFile master;
-        const int fd = posix_openpt(O_RDWR | O_NOCTTY);
-        QVERIFY(fd >= 0);
-        QCOMPARE(fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK), 0);
-        QVERIFY(master.open(fd, QIODevice::ReadWrite | QIODevice::Unbuffered, QFileDevice::AutoCloseHandle));
-        QCOMPARE(grantpt(fd), 0);
-        QCOMPARE(unlockpt(fd), 0);
-        const QString port = QString::fromLocal8Bit(ptsname(fd));
-        QFile slave(port);
-        QVERIFY(slave.open(QIODevice::ReadWrite));
-        termios settings{};
-        QCOMPARE(tcgetattr(slave.handle(), &settings), 0);
-        cfmakeraw(&settings);
-        QCOMPARE(tcsetattr(slave.handle(), TCSANOW, &settings), 0);
+        FakePort pty;
+        openFakePort(pty);
+        if (QTest::currentTestFailed())
+            return;
+        const int fd = pty.fd;
+        const QString &port = pty.name;
 
         const QByteArray baseline = measurement(0, 661);
         const QByteArray actual = measurement(1000, error == u"Spectrum length"_sv ? 660 : 661);
-        const QByteArray damaged = actual.first(600) + actual.sliced(615);
+        const QByteArray damaged =
+            actual.first(600) + (falseHeader ? QByteArray::fromHex("cc81004000") : QByteArray()) + actual.sliced(615);
 
         QByteArray commands;
         auto send = [&](const QByteArray &packet) {
@@ -224,7 +248,8 @@ private slots:
                             {
                                 stoppedWhileLive = true;
                                 QTimer::singleShot(20, &ready, [&] {
-                                    send(response(4, baseline.mid(6, baseline.size() - 9)));
+                                    if (!silentStop)
+                                        send(response(4, baseline.mid(6, baseline.size() - 9)));
                                     streaming = stopping = false;
                                 });
                             }
@@ -247,10 +272,10 @@ private slots:
         });
         if (streamingAtOpen)
         {
-            QSocketNotifier unread(slave.handle(), QSocketNotifier::Read);
+            QSocketNotifier unread(pty.slave.handle(), QSocketNotifier::Read);
             QObject::connect(&unread, &QSocketNotifier::activated, &ready, [&] {
                 char bytes[4096];
-                QVERIFY(::read(slave.handle(), bytes, sizeof(bytes)) > 0);
+                QVERIFY(::read(pty.slave.handle(), bytes, sizeof(bytes)) > 0);
             });
             QTest::qWait(360);
         }
@@ -330,6 +355,7 @@ private slots:
             QObject::connect(worker, &SpectrometerWorker::errorMesssage, &ready, [&](const QString &msg) { failure = msg; });
             worker->begin();
             QTRY_VERIFY_WITH_TIMEOUT(stopped || !failure.isEmpty(), 12000);
+            QVERIFY(!error.isEmpty() || stoppedWhileLive);
             if (worker)
                 delete worker.data();
         }
@@ -363,20 +389,12 @@ private slots:
 
     void noise()
     {
-        QFile master;
-        const int fd = posix_openpt(O_RDWR | O_NOCTTY);
-        QVERIFY(fd >= 0);
-        QCOMPARE(fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK), 0);
-        QVERIFY(master.open(fd, QIODevice::ReadWrite | QIODevice::Unbuffered, QFileDevice::AutoCloseHandle));
-        QCOMPARE(grantpt(fd), 0);
-        QCOMPARE(unlockpt(fd), 0);
-        const QString port = QString::fromLocal8Bit(ptsname(fd));
-        QFile slave(port);
-        QVERIFY(slave.open(QIODevice::ReadWrite));
-        termios settings{};
-        QCOMPARE(tcgetattr(slave.handle(), &settings), 0);
-        cfmakeraw(&settings);
-        QCOMPARE(tcsetattr(slave.handle(), TCSANOW, &settings), 0);
+        FakePort pty;
+        openFakePort(pty);
+        if (QTest::currentTestFailed())
+            return;
+        const int fd = pty.fd;
+        const QString &port = pty.name;
 
         const QByteArray garbage(4096, 'U');
         QTimer flood;
@@ -401,6 +419,111 @@ private slots:
         flood.stop();
         if (worker)
             delete worker.data();
+    }
+
+    void continuousLine()
+    {
+        FakePort pty;
+        openFakePort(pty);
+        if (QTest::currentTestFailed())
+            return;
+        const int fd = pty.fd;
+
+        const QByteArray frame = measurement(0, 661);
+        atomic<bool> done = false;
+        atomic<bool> commanded = false;
+        std::thread device([&] {
+            qsizetype offset = 0;
+            while (!done)
+            {
+                pollfd ready{fd, POLLIN | POLLOUT, 0};
+                if (::poll(&ready, 1, 5) <= 0)
+                    continue;
+                char bytes[256];
+                if ((ready.revents & POLLIN) && ::read(fd, bytes, sizeof(bytes)) > 0)
+                    commanded = true;
+                if (ready.revents & POLLOUT)
+                {
+                    const auto n = ::write(fd, frame.constData() + offset, frame.size() - offset);
+                    if (n > 0)
+                        offset = (offset + n) % frame.size();
+                }
+            }
+        });
+        auto joinDevice = qScopeGuard([&] {
+            done = true;
+            device.join();
+        });
+
+        QString failure;
+        QPointer<TorchBearerWorker> worker = new TorchBearerWorker;
+        worker->setParam(u"device"_s, pty.name);
+        QObject::connect(worker, &SpectrometerWorker::errorMesssage, this, [&](const QString &msg) { failure = msg; });
+        worker->begin();
+        QTRY_VERIFY_WITH_TIMEOUT(!failure.isEmpty(), 12000);
+        QVERIFY2(failure.contains(u"without pausing"_sv), qPrintable(failure));
+        QVERIFY2(!commanded, "A command reached a line that never pauses");
+        QTRY_VERIFY(!worker);
+    }
+
+    void unresponsiveWhileIdle()
+    {
+        FakePort pty;
+        openFakePort(pty);
+        if (QTest::currentTestFailed())
+            return;
+        const int fd = pty.fd;
+
+        QByteArray commands;
+        int modeQueries = 0;
+        QSocketNotifier ready(fd, QSocketNotifier::Read);
+        QObject::connect(&ready, &QSocketNotifier::activated, this, [&] {
+            char bytes[256];
+            const auto n = ::read(fd, bytes, sizeof(bytes));
+            if (n <= 0)
+                return;
+            commands.append(bytes, n);
+            while (commands.size() >= 6 && commands.size() >= static_cast<uint8_t>(commands[2]))
+            {
+                const auto command = static_cast<uint8_t>(commands[5]);
+                commands.remove(0, static_cast<uint8_t>(commands[2]));
+                QByteArray payload;
+                switch (command)
+                {
+                    case 8: payload = "Y21B7W10034CCPD"; break;
+                    case 15: payload = QByteArray::fromHex("5401e803"); break;
+                    case 13: payload = QByteArray::fromHex("30750000"); break;
+                    case 11:
+                        if (++modeQueries > 1)
+                            continue;
+                        payload = QByteArray(1, 0);
+                        break;
+                    default: continue;
+                }
+                const auto reply = response(char(command), payload);
+                QCOMPARE(::write(fd, reply.constData(), reply.size()), reply.size());
+            }
+        });
+
+        QString failure;
+        QPointer<TorchBearerWorker> worker = new TorchBearerWorker;
+        worker->setParam(u"device"_s, pty.name);
+        QObject::connect(worker, &SpectrometerWorker::errorMesssage, this, [&](const QString &msg) { failure = msg; });
+        worker->begin();
+        QTRY_VERIFY_WITH_TIMEOUT(modeQueries > 1, 6000);
+        QElapsedTimer blocked;
+        blocked.start();
+        worker->setParam(u"running"_s, QVariant());
+        worker->requestClose();
+        QVERIFY2(blocked.elapsed() < 500, "Stopping waited for the worker's keep-alive query");
+        QTRY_VERIFY_WITH_TIMEOUT(!worker, 12000);
+        QVERIFY2(failure.contains(u"Timeout"_sv), qPrintable(failure));
+    }
+
+    void emptyPort()
+    {
+        QVERIFY(!y2_open(""));
+        QVERIFY(!y2_open(nullptr));
     }
 };
 

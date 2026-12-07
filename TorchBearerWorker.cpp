@@ -258,13 +258,12 @@ void TorchBearerWorker::run()
             {
                 unique_lock locker(m_mutex);
 
-                if (!m_br && !working && m_commands.empty())
+                while (!m_br && !working && m_commands.empty() && m_cv.wait_for(locker, 1.5s) == cv_status::timeout)
                 {
-                    while (m_cv.wait_for(locker, 1.5s) == cv_status::timeout)
-                    {
-                        // Ping the device to check if it's still alive
-                        xferMessage(device, GET_EXPOSURE_MODE);
-                    }
+                    // Ping the device to check if it's still alive
+                    locker.unlock();
+                    xferMessage(device, GET_EXPOSURE_MODE);
+                    locker.lock();
                 }
 
                 if (m_br)
@@ -304,7 +303,7 @@ void TorchBearerWorker::run()
                 if (working)
                 {
                     working = false;
-                    xferMessage(device, STOP);
+                    stopStreaming(device, StopReason::Command);
                 }
 
                 for (auto &&[messageType, messageValue] : as_const(commands))
@@ -345,7 +344,6 @@ void TorchBearerWorker::run()
     catch (const ReadException &e)
     {
         errStr = QString::fromUtf8(e.what());
-        // Try to stop the device if it's working
     }
     catch (const runtime_error &e)
     {
@@ -357,10 +355,15 @@ void TorchBearerWorker::run()
     {
         try
         {
-            xferMessage(device, STOP);
+            stopStreaming(device, StopReason::Close);
         }
-        catch (...)
-        {}
+        catch (const exception &e)
+        {
+            if (errStr.isEmpty())
+            {
+                errStr = QString::fromUtf8(e.what());
+            }
+        }
     }
 }
 
@@ -368,16 +371,9 @@ bool TorchBearerWorker::synchronize(QIODevice &device)
 {
     using enum TorchBearerWorker::MessageType;
 
-    // A Y2 left streaming by a session that never sent STOP keeps sending spectra. It usually acknowledges STOP with
-    // its next spectrum, labelled STOP, but sometimes stops silently, and it ignores queries while a STOP is pending.
-    // An idle Y2 ignores STOP. A command that reaches the Y2 while it is sending a spectrum, or a command with a payload,
-    // such as GET_DEVICE_ID, that reaches it while it is streaming, can desynchronize its command parser until it is
-    // power cycled, so commands go out only on a quiet line or right after a complete frame.
+    // A Y2 pauses for at least 200 ms between spectra, so a line that never pauses is not a Y2 that a STOP can settle.
     constexpr int lineGapMs = 30;
     constexpr int maxLineBusyMs = 2000;
-    constexpr int longestFrameIntervalMs = 6500;
-    constexpr int frameOverheadMs = 600;
-    constexpr int maxFramesAfterStop = 3;
 
     QElapsedTimer busy;
     busy.start();
@@ -386,16 +382,53 @@ bool TorchBearerWorker::synchronize(QIODevice &device)
         device.readAll();
         if (busy.hasExpired(maxLineBusyMs))
         {
-            readFrame(device, longestFrameIntervalMs);
-            break;
+            throw runtime_error("The device sends data without pausing, which a Y2 spectrometer does not do");
         }
     }
     m_received.clear();
 
+    if (!stopStreaming(device, StopReason::Startup))
+    {
+        return false;
+    }
+
+    // Without the length byte the Y2 overruns a buffer and corrupts its wavelength range until it is power cycled.
+    xferMessage(device, GET_DEVICE_ID, intToBa(static_cast<uint8_t>(0x18)));
+    return true;
+}
+
+bool TorchBearerWorker::stopStreaming(QIODevice &device, StopReason reason)
+{
+    using enum TorchBearerWorker::MessageType;
+
+    // A Y2 left streaming by a session that never sent STOP keeps sending spectra. It usually acknowledges STOP with
+    // its next spectrum, labelled STOP, but sometimes stops silently, and it ignores queries while a STOP is pending.
+    // An idle Y2 ignores STOP. A command that reaches the Y2 while it is sending a spectrum, or a command with a payload,
+    // such as GET_DEVICE_ID, that reaches it while it is streaming, can desynchronize its command parser until it is
+    // power cycled, so commands go out only on a quiet line or right after a complete frame.
+    constexpr int longestFrameIntervalMs = 6500;
+    constexpr int frameOverheadMs = 600;
+    constexpr int maxFramesAfterStop = 3;
+    constexpr int maxClosingMs = 10000;
+    const bool startup = reason == StopReason::Startup;
+    const bool closing = reason == StopReason::Close;
+    const int firstWaitMs = m_exposure.time > 0.0
+        ? min(longestFrameIntervalMs, static_cast<int>(m_exposure.time) + frameOverheadMs)
+        : longestFrameIntervalMs;
+    // A first wait sized by the last exposure can end while auto exposure lengthens the pending one and the Y2 still
+    // ignores queries, so it earns another query.
+    const int maxSilentIntervals = firstWaitMs < longestFrameIntervalMs ? 2 : 1;
+    QElapsedTimer stopping;
+    stopping.start();
+
     auto stop = [&] {
         writeMessage(device, STOP);
-        writeMessage(device, GET_RANGE);
+        if (!closing)
+        {
+            writeMessage(device, GET_RANGE);
+        }
     };
+    m_damagedFrames = 0;
     stop();
 
     bool retried = false;
@@ -454,6 +487,7 @@ bool TorchBearerWorker::synchronize(QIODevice &device)
     int silentIntervals = 0;
     for (;;)
     {
+        if (startup)
         {
             scoped_lock locker(m_mutex);
             if (m_br)
@@ -461,16 +495,35 @@ bool TorchBearerWorker::synchronize(QIODevice &device)
                 return false;
             }
         }
+        qint64 waitMs = silentIntervals == 0 ? firstWaitMs : longestFrameIntervalMs;
+        if (closing)
+        {
+            const auto remainingMs = maxClosingMs - stopping.elapsed();
+            if (remainingMs <= 0)
+            {
+                throw ReadException("The device did not stop");
+            }
+            waitMs = min(waitMs, remainingMs);
+        }
         QByteArray frame;
         int damaged = 0;
         try
         {
-            frame = readFrame(device, longestFrameIntervalMs, &damaged);
+            frame = readFrame(device, static_cast<int>(waitMs), &damaged);
         }
         catch (const ReadTimeout &)
         {
             m_received.clear();
-            if (++silentIntervals > 1)
+            if (closing)
+            {
+                if (stopping.hasExpired(maxClosingMs))
+                {
+                    throw ReadException("The device did not stop");
+                }
+                // No command follows a closing STOP, so a quiet frame interval is enough.
+                break;
+            }
+            if (++silentIntervals > maxSilentIntervals)
             {
                 throw ReadException("The device does not respond");
             }
@@ -490,10 +543,19 @@ bool TorchBearerWorker::synchronize(QIODevice &device)
             {
                 stopAgain();
             }
+            else if (!startup)
+            {
+                break;
+            }
             else if (countFrame())
             {
                 writeMessage(device, GET_RANGE);
             }
+        }
+        else if (type == STOP && !startup)
+        {
+            // Only the session's own STOP is pending, so its acknowledgement settles the Y2.
+            break;
         }
         else if (countFrame() && type == STOP)
         {
@@ -501,8 +563,11 @@ bool TorchBearerWorker::synchronize(QIODevice &device)
         }
     }
 
-    // Without the length byte the Y2 overruns a buffer and corrupts its wavelength range until it is power cycled.
-    xferMessage(device, GET_DEVICE_ID, intToBa(static_cast<uint8_t>(0x18)));
+    if (m_exposure.aeInProgress)
+    {
+        m_exposure.aeInProgress = false;
+        emitNewExposureData();
+    }
     return true;
 }
 
@@ -651,6 +716,10 @@ optional<TorchBearerWorker::Message> TorchBearerWorker::parseMessage(MessageType
 QByteArray TorchBearerWorker::readFrame(QIODevice &device, int timeoutMs, int *damaged)
 {
     constexpr qsizetype maxFrameLength = 19 + 9 + 2 * 65536;
+    // A false header inside a damaged frame must not hold back the valid frames behind it.
+    const qsizetype maxResyncLength = m_minNm > 0.0 && m_maxNm >= m_minNm
+        ? 19 + 9 + 2 * static_cast<qsizetype>(m_maxNm - m_minNm + 1)
+        : maxFrameLength;
 
     auto fill = [&](qsizetype size) {
         while (m_received.size() < size)
@@ -699,7 +768,7 @@ QByteArray TorchBearerWorker::readFrame(QIODevice &device, int timeoutMs, int *d
         }
         const auto *header = reinterpret_cast<const uint8_t *>(m_received.constData());
         const qsizetype length = header[2] | (header[3] << 8) | (header[4] << 16);
-        if (length < 9 || length > maxFrameLength)
+        if (length < 9 || length > (resyncing ? maxResyncLength : maxFrameLength))
         {
             discardCandidate();
             continue;
@@ -779,7 +848,10 @@ TorchBearerWorker::MessageType TorchBearerWorker::readData(QIODevice &device)
         }
         case GET_EXPOSURE:
         {
-            m_exposure.time = get<Message::Exposure>(message->data) / 1e3;
+            {
+                scoped_lock locker(m_mutex);
+                m_exposure.time = get<Message::Exposure>(message->data) / 1e3;
+            }
             emitNewExposureData();
             break;
         }
@@ -789,7 +861,10 @@ TorchBearerWorker::MessageType TorchBearerWorker::readData(QIODevice &device)
             {
                 const auto &spectrum = get<Message::Spectrum>(message->data);
                 m_exposure.aeInProgress = (spectrum.exposureStatus != ExposureStatus::NORMAL);
-                m_exposure.time = spectrum.exposureTime;
+                {
+                    scoped_lock locker(m_mutex);
+                    m_exposure.time = spectrum.exposureTime;
+                }
                 setCurrentDate();
                 emitNewExposureData();
                 const auto status = QMetaEnum::fromType<ExposureStatus>().valueToKey(int(spectrum.exposureStatus));

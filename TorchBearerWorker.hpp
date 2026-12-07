@@ -38,6 +38,13 @@ class TorchBearerWorker : public SpectrometerWorker
     };
     Q_ENUM(ExposureStatus)
 
+    enum class StopReason
+    {
+        Startup,
+        Command,
+        Close,
+    };
+
     using Commands = QList<pair<MessageType, QByteArray>>;
 
     struct Message;
@@ -58,6 +65,7 @@ private:
     void run() override;
 
     bool synchronize(QIODevice &device);
+    bool stopStreaming(QIODevice &device, StopReason reason);
     void writeMessage(QIODevice &device, MessageType messageType, const QByteArrayView data = QByteArrayView());
     void xferMessage(QIODevice &device, MessageType messageType, const QByteArrayView data = QByteArrayView());
 
