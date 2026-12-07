@@ -81,7 +81,10 @@ private final class Connection {
     func start() {
         guard connection == nil else { return }
         #if os(macOS)
-        guard ports.contains(port) else { return }
+        guard ports.contains(port) else {
+            error = "The selected serial port is not available. Choose Refresh."
+            return
+        }
         #endif
         guard let session = Connection(port: port) else {
             error = "Unable to start the Y2 session."

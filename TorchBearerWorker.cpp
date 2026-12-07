@@ -16,6 +16,12 @@ public:
     {}
 };
 
+class ReadTimeout : public ReadException
+{
+public:
+    using ReadException::ReadException;
+};
+
 struct TorchBearerWorker::Message
 {
     using DeviceID = QString;
@@ -35,13 +41,7 @@ struct TorchBearerWorker::Message
 QStringList TorchBearerWorker::scanDevices()
 {
 #ifdef USE_QT_SERIAL_PORT
-    return QSerialPortInfo::availablePorts() | views::filter([](const QSerialPortInfo &info) {
-#ifdef Q_OS_DARWIN
-        if (!info.portName().startsWith(u"cu."_sv))
-            return false;
-#endif
-        return info.vendorIdentifier() == 0x1a86 && info.productIdentifier() == 0x7523;
-    }) | views::transform([](const QSerialPortInfo &info) {
+    return QSerialPortInfo::availablePorts() | views::transform([](const QSerialPortInfo &info) {
         return info.portName();
     }) | ranges::to<QStringList>();
 #else
@@ -211,7 +211,10 @@ void TorchBearerWorker::run()
 
     try
     {
-        xferMessage(device, GET_DEVICE_ID, intToBa(static_cast<uint8_t>(0x18)));
+        if (!synchronize(device))
+        {
+            return;
+        }
         if (m_deviceId.isEmpty())
         {
             throw runtime_error("Unable to get the device ID");
@@ -361,13 +364,160 @@ void TorchBearerWorker::run()
     }
 }
 
-void TorchBearerWorker::xferMessage(QIODevice &device, MessageType messageType, const QByteArrayView data)
+bool TorchBearerWorker::synchronize(QIODevice &device)
+{
+    using enum TorchBearerWorker::MessageType;
+
+    // A Y2 left streaming by a session that never sent STOP keeps sending spectra. It usually acknowledges STOP with
+    // its next spectrum, labelled STOP, but sometimes stops silently, and it ignores queries while a STOP is pending.
+    // An idle Y2 ignores STOP. A command that reaches the Y2 while it is sending a spectrum, or a command with a payload,
+    // such as GET_DEVICE_ID, that reaches it while it is streaming, can desynchronize its command parser until it is
+    // power cycled, so commands go out only on a quiet line or right after a complete frame.
+    constexpr int lineGapMs = 30;
+    constexpr int maxLineBusyMs = 2000;
+    constexpr int longestFrameIntervalMs = 6500;
+    constexpr int frameOverheadMs = 600;
+    constexpr int maxFramesAfterStop = 3;
+
+    QElapsedTimer busy;
+    busy.start();
+    while (device.bytesAvailable() > 0 || device.waitForReadyRead(lineGapMs))
+    {
+        device.readAll();
+        if (busy.hasExpired(maxLineBusyMs))
+        {
+            readFrame(device, longestFrameIntervalMs);
+            break;
+        }
+    }
+    m_received.clear();
+
+    auto stop = [&] {
+        writeMessage(device, STOP);
+        writeMessage(device, GET_RANGE);
+    };
+    stop();
+
+    bool retried = false;
+    int framesAfterStop = 0;
+    auto stopAgain = [&] {
+        if (retried)
+        {
+            throw runtime_error("The device keeps sending spectra and does not respond to commands. Unplug it and connect it again.");
+        }
+        retried = true;
+        framesAfterStop = 0;
+        stop();
+    };
+    auto countFrame = [&] {
+        if (++framesAfterStop > maxFramesAfterStop)
+        {
+            stopAgain();
+            return false;
+        }
+        return true;
+    };
+
+    // A prompt reply does not prove the Y2 has stopped, so wait one frame interval for a spectrum before trusting it.
+    auto frameDuringInterval = [&]() -> optional<MessageType> {
+        writeMessage(device, GET_EXPOSURE);
+        QElapsedTimer waited;
+        waited.start();
+        qint64 intervalMs = longestFrameIntervalMs;
+        for (;;)
+        {
+            const auto remainingMs = intervalMs - waited.elapsed();
+            if (remainingMs <= 0)
+            {
+                return nullopt;
+            }
+            QByteArray frame;
+            try
+            {
+                frame = readFrame(device, static_cast<int>(remainingMs));
+            }
+            catch (const ReadTimeout &)
+            {
+                m_received.clear();
+                return nullopt;
+            }
+            const auto type = static_cast<MessageType>(frame[5]);
+            if (type != GET_EXPOSURE || frame.size() != 13)
+            {
+                return type;
+            }
+            const auto exposureMs = qFromLittleEndian<uint32_t>(frame.constData() + 6) / 1000;
+            intervalMs = min<qint64>(longestFrameIntervalMs, exposureMs + frameOverheadMs);
+        }
+    };
+
+    int silentIntervals = 0;
+    for (;;)
+    {
+        {
+            scoped_lock locker(m_mutex);
+            if (m_br)
+            {
+                return false;
+            }
+        }
+        QByteArray frame;
+        int damaged = 0;
+        try
+        {
+            frame = readFrame(device, longestFrameIntervalMs, &damaged);
+        }
+        catch (const ReadTimeout &)
+        {
+            m_received.clear();
+            if (++silentIntervals > 1)
+            {
+                throw ReadException("The device does not respond");
+            }
+            writeMessage(device, GET_RANGE);
+            continue;
+        }
+        silentIntervals = 0;
+        const auto type = static_cast<MessageType>(frame[5]);
+        if (type == GET_RANGE && frame.size() == 13 && damaged == 0)
+        {
+            const auto interruption = frameDuringInterval();
+            if (!interruption)
+            {
+                break;
+            }
+            if (*interruption != STOP)
+            {
+                stopAgain();
+            }
+            else if (countFrame())
+            {
+                writeMessage(device, GET_RANGE);
+            }
+        }
+        else if (countFrame() && type == STOP)
+        {
+            writeMessage(device, GET_RANGE);
+        }
+    }
+
+    // Without the length byte the Y2 overruns a buffer and corrupts its wavelength range until it is power cycled.
+    xferMessage(device, GET_DEVICE_ID, intToBa(static_cast<uint8_t>(0x18)));
+    return true;
+}
+
+void TorchBearerWorker::writeMessage(QIODevice &device, MessageType messageType, const QByteArrayView data)
 {
     const auto messageData = buildMessage(messageType, data);
     if (device.write(messageData) < messageData.size() || !device.waitForBytesWritten(1000))
     {
         throw runtime_error("Unable to write to the device: " + device.errorString().toStdString());
     }
+}
+
+void TorchBearerWorker::xferMessage(QIODevice &device, MessageType messageType, const QByteArrayView data)
+{
+    writeMessage(device, messageType, data);
     if (messageType != MessageType::GET_DATA)
     {
         constexpr int maxUnrelatedMessages = 64;
@@ -495,14 +645,16 @@ optional<TorchBearerWorker::Message> TorchBearerWorker::parseMessage(MessageType
     return message;
 }
 
-TorchBearerWorker::MessageType TorchBearerWorker::readData(QIODevice &device)
+QByteArray TorchBearerWorker::readFrame(QIODevice &device, int timeoutMs, int *damaged)
 {
+    constexpr qsizetype maxFrameLength = 19 + 9 + 2 * 65536;
+
     auto fill = [&](qsizetype size) {
         while (m_received.size() < size)
         {
-            if (device.bytesAvailable() == 0 && !device.waitForReadyRead(7500))
+            if (device.bytesAvailable() == 0 && !device.waitForReadyRead(timeoutMs))
             {
-                throw ReadException(device.errorString().toStdString());
+                throw ReadTimeout("Timeout: "s + device.errorString().toStdString());
             }
             const auto bytes = device.readAll();
             if (bytes.isEmpty())
@@ -512,26 +664,77 @@ TorchBearerWorker::MessageType TorchBearerWorker::readData(QIODevice &device)
             m_received += bytes;
         }
     };
-    fill(6);
-    if (!m_received.startsWith("\xCC\x81"))
+    int damagedFrames = 0;
+    bool resyncing = false;
+    qsizetype discarded = 0;
+    auto discard = [&](qsizetype count) {
+        m_received.remove(0, count);
+        discarded += count;
+        if (discarded > maxFrameLength)
+        {
+            throw ReadException("The device sends data that is not a valid message");
+        }
+    };
+    auto discardCandidate = [&] {
+        ++damagedFrames;
+        resyncing = true;
+        discard(1);
+    };
+    for (;;)
     {
-        throw ReadException("Invalid message header");
+        fill(6);
+        if (!m_received.startsWith("\xCC\x81"))
+        {
+            if (!resyncing)
+            {
+                ++damagedFrames;
+                resyncing = true;
+            }
+            const auto header = m_received.indexOf("\xCC\x81", 1);
+            discard(header >= 0 ? header : m_received.size() - (m_received.endsWith('\xCC') ? 1 : 0));
+            continue;
+        }
+        const auto *header = reinterpret_cast<const uint8_t *>(m_received.constData());
+        const qsizetype length = header[2] | (header[3] << 8) | (header[4] << 16);
+        if (length < 9 || length > maxFrameLength)
+        {
+            discardCandidate();
+            continue;
+        }
+        fill(length);
+        const auto frame = m_received.first(length);
+        if (!frame.endsWith("\r\n") || calculateChecksum(QByteArrayView(frame).first(length - 3)) != static_cast<uint8_t>(frame[length - 3]))
+        {
+            discardCandidate();
+            continue;
+        }
+        m_received.remove(0, length);
+        if (damaged)
+        {
+            *damaged = damagedFrames;
+        }
+        return frame;
     }
-    const auto *header = reinterpret_cast<const uint8_t *>(m_received.constData());
-    const qsizetype length = header[2] | (header[3] << 8) | (header[4] << 16);
-    const auto type = static_cast<MessageType>(header[5]);
-    if (length < 9 || length > 19 + 9 + 2 * 65536)
+}
+
+TorchBearerWorker::MessageType TorchBearerWorker::readData(QIODevice &device)
+{
+    // A Y2 occasionally loses bytes from a spectrum on its way to the host, so a damaged frame is dropped unless the
+    // damage persists.
+    constexpr int maxDamagedFrames = 3;
+    int damaged = 0;
+    const auto frame = readFrame(device, 7500, &damaged);
+    if (damaged > 0)
     {
-        throw ReadException("Invalid message length");
+        qWarning() << "Dropped" << damaged << "damaged frames from the device";
     }
-    fill(length);
-    const QByteArrayView frame(m_received.constData(), length);
-    auto consume = qScopeGuard([&] { m_received.remove(0, length); });
-    if (!frame.endsWith("\r\n") || calculateChecksum(frame.first(length - 3)) != static_cast<uint8_t>(frame[length - 3]))
+    m_damagedFrames = damaged > 0 ? m_damagedFrames + damaged : 0;
+    if (m_damagedFrames >= maxDamagedFrames)
     {
         throw ReadException("Invalid message checksum or footer");
     }
-    const auto message = parseMessage(type, frame.sliced(6, length - 9));
+    const auto type = static_cast<MessageType>(frame[5]);
+    const auto message = parseMessage(type, QByteArrayView(frame).sliced(6, frame.size() - 9));
     if (!message)
     {
         throw ReadException("Unexpected response type or payload length");
@@ -587,7 +790,7 @@ TorchBearerWorker::MessageType TorchBearerWorker::readData(QIODevice &device)
                 setCurrentDate();
                 emitNewExposureData();
                 const auto status = QMetaEnum::fromType<ExposureStatus>().valueToKey(int(spectrum.exposureStatus));
-                processSpd(spectrum.data, frame.toByteArray(), status ? QString::fromLatin1(status) : u"unknown"_s);
+                processSpd(spectrum.data, frame, status ? QString::fromLatin1(status) : u"unknown"_s);
             }
             break;
         }

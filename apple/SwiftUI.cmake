@@ -38,7 +38,7 @@ if(APPLE)
     endif()
 endif()
 
-if(BUILD_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(BUILD_TESTS AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(CaptureReplay tests/CaptureReplay.cpp)

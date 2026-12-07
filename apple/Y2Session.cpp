@@ -27,6 +27,23 @@ struct Y2Session
     QPointer<TorchBearerWorker> worker;
 };
 
+namespace {
+
+vector<Y2Session *> closedSessions;
+
+void deleteFinishedSessions()
+{
+    erase_if(closedSessions, [](Y2Session *session) {
+        if (session->worker && !session->worker->isFinished())
+            return false;
+        delete session->worker.data();
+        delete session;
+        return true;
+    });
+}
+
+}
+
 struct Y2Reading
 {
     shared_ptr<SpdData> data;
@@ -38,14 +55,26 @@ struct Y2Reading
 const char *y2_serial_ports()
 {
     initializeQt();
+    deleteFinishedSessions();
     static QByteArray ports;
-    ports = TorchBearerWorker::scanDevices().join(u'\n').toUtf8();
+#ifdef USE_QT_SERIAL_PORT
+    ports = (QSerialPortInfo::availablePorts() | views::filter([](const QSerialPortInfo &info) {
+#ifdef Q_OS_DARWIN
+        if (!info.portName().startsWith(u"cu."_sv))
+            return false;
+#endif
+        return info.vendorIdentifier() == 0x1a86 && info.productIdentifier() == 0x7523;
+    }) | views::transform([](const QSerialPortInfo &info) {
+        return info.portName();
+    }) | ranges::to<QStringList>()).join(u'\n').toUtf8();
+#endif
     return ports.constData();
 }
 
 Y2Session *y2_open(const char *port)
 {
     initializeQt();
+    deleteFinishedSessions();
     auto session = new Y2Session;
     auto worker = new TorchBearerWorker;
     session->worker = worker;
@@ -87,8 +116,10 @@ const char *y2_error(Y2Session *session)
 
 void y2_close(Y2Session *session)
 {
-    delete session->worker.data();
-    delete session;
+    if (session->worker)
+        session->worker->requestClose();
+    closedSessions.push_back(session);
+    deleteFinishedSessions();
 }
 
 Y2Reading *y2_take_reading(Y2Session *session)

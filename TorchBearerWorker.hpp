@@ -57,6 +57,8 @@ public:
 private:
     void run() override;
 
+    bool synchronize(QIODevice &device);
+    void writeMessage(QIODevice &device, MessageType messageType, const QByteArrayView data = QByteArrayView());
     void xferMessage(QIODevice &device, MessageType messageType, const QByteArrayView data = QByteArrayView());
 
     void processCommandsFinished();
@@ -70,6 +72,7 @@ private:
     optional<Message> parseMessage(MessageType message_type, const QByteArrayView data) const;
 
 private:
+    QByteArray readFrame(QIODevice &device, int timeoutMs, int *damaged = nullptr);
     MessageType readData(QIODevice &device);
 
 private:
@@ -80,6 +83,7 @@ private:
 
     QString m_dev;
     QByteArray m_received;
+    int m_damagedFrames = 0;
 
     bool m_openError = true;
 

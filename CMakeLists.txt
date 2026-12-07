@@ -284,7 +284,7 @@ if(BUILD_TESTS)
     )
     add_test(NAME AlgorithmTests COMMAND $<TARGET_FILE:AlgorithmTests>)
 
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND USE_QT_SERIAL_PORT)
+    if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$" AND USE_QT_SERIAL_PORT)
         add_executable(CaptureReplay tests/CaptureReplay.cpp apple/Y2Session.cpp ${MEASUREMENT_FILES})
         target_precompile_headers(CaptureReplay PRIVATE <QtTest/QtTest> Headers.hpp)
         target_include_directories(CaptureReplay PRIVATE ${CMAKE_SOURCE_DIR})

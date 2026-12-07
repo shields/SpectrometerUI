@@ -55,6 +55,6 @@ In the SwiftUI app, enable **Y2Driver** in iPad Settings under **Drivers**, conn
 4. For a unit reporting 340–1000 nm, check that `spectrum.csv` has 661 data rows and includes both endpoints. This remains true when the live display shows a narrower band. `measurement.json` records the UTC capture time, exposure and wavelength range. `device-frame.bin` preserves the complete USB-serial protocol response for that spectrum, including its checksum.
 5. Open `report.html` in a browser to see the full spectrum, Rf, Rg, CCT, Duv, the color vector graphic and fidelity for 16 hue bins. It uses SpectrometerUI’s TM-30-18 calculation with the full measured visible range. The report is self-contained and can be shared by itself.
 
-## Linux verification
+## Linux and macOS verification
 
 Configure with `-DBUILD_TESTS=ON`, build, and run CTest. `CaptureReplay` exercises the production serial worker through a pseudo-terminal. It splits and combines protocol frames, selects a narrower display range, and verifies the complete exported measurement. The algorithm suite compares TM-30 values against Python Colour. The Xcode build, signing, driver toggle, USB matching, acquisition and Files transfer require Apple hardware.
