@@ -74,8 +74,7 @@ private final class Connection {
     func refreshPorts() {
         ports = String(cString: y2_serial_ports()).split(separator: "\n").map(String.init)
         if port.isEmpty || !ports.contains(port) {
-            let usb = ports.filter { $0.localizedCaseInsensitiveContains("usb") }
-            port = usb.count == 1 ? usb[0] : ""
+            port = ports.count == 1 ? ports[0] : ""
         }
     }
 

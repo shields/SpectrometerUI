@@ -16,7 +16,7 @@ import AppKit
             HStack {
                 #if os(macOS)
                 Picker("Serial port", selection: $instrument.port) {
-                    Text(instrument.ports.isEmpty ? "No serial ports found" : "Select a port").tag("")
+                    Text(instrument.ports.isEmpty ? "No CH340 serial ports found" : "Select a port").tag("")
                     ForEach(instrument.ports, id: \.self) { Text($0).tag($0) }
                 }
                 .disabled(instrument.state != .disconnected)
@@ -77,6 +77,7 @@ import AppKit
                 let directory = try result.get()
                 let scoped = directory.startAccessingSecurityScopedResource()
                 defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
+                saved = nil
                 saved = try exporting?.save(in: directory)
             } catch {
                 if (error as NSError).code != NSUserCancelledError {

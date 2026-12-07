@@ -35,7 +35,13 @@ struct TorchBearerWorker::Message
 QStringList TorchBearerWorker::scanDevices()
 {
 #ifdef USE_QT_SERIAL_PORT
-    return QSerialPortInfo::availablePorts() | views::transform([](const QSerialPortInfo &info) {
+    return QSerialPortInfo::availablePorts() | views::filter([](const QSerialPortInfo &info) {
+#ifdef Q_OS_DARWIN
+        if (!info.portName().startsWith(u"cu."_sv))
+            return false;
+#endif
+        return info.vendorIdentifier() == 0x1a86 && info.productIdentifier() == 0x7523;
+    }) | views::transform([](const QSerialPortInfo &info) {
         return info.portName();
     }) | ranges::to<QStringList>();
 #else
@@ -364,8 +370,13 @@ void TorchBearerWorker::xferMessage(QIODevice &device, MessageType messageType, 
     }
     if (messageType != MessageType::GET_DATA)
     {
-        while (readData(device) != messageType)
+        constexpr int maxUnrelatedMessages = 64;
+        for (int unrelated = 0; readData(device) != messageType; ++unrelated)
         {
+            if (unrelated == maxUnrelatedMessages)
+            {
+                throw ReadException("No response to the command");
+            }
         }
     }
 }
