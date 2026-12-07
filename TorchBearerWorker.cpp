@@ -521,9 +521,12 @@ void TorchBearerWorker::xferMessage(QIODevice &device, MessageType messageType, 
     if (messageType != MessageType::GET_DATA)
     {
         constexpr int maxUnrelatedMessages = 64;
+        constexpr int maxReplyWaitMs = 7500;
+        QElapsedTimer waited;
+        waited.start();
         for (int unrelated = 0; readData(device) != messageType; ++unrelated)
         {
-            if (unrelated == maxUnrelatedMessages)
+            if (unrelated == maxUnrelatedMessages || waited.hasExpired(maxReplyWaitMs))
             {
                 throw ReadException("No response to the command");
             }
@@ -620,7 +623,7 @@ optional<TorchBearerWorker::Message> TorchBearerWorker::parseMessage(MessageType
                 const auto sn = qFromLittleEndian<uint32_t>(data.data() + 7);
                 const auto exInfo = qFromLittleEndian<uint64_t>(data.data() + 11);
                 const auto exposureTimeData = bit_cast<uint32_t>(spectrum.exposureTime);
-                const uint32_t common = qbswap(exposureTimeData) ^ exInfo >> 16;
+                const uint32_t common = qbswap(exposureTimeData) ^ static_cast<uint32_t>(exInfo >> 16);
                 const uint16_t keyA = (common ^ (exposureTimeData ^ sn) >> 16 ^ sn ^ exInfo) & 0xFFFF;
                 const uint16_t keyB = ((common >> 16) ^ exposureTimeData ^ sn) & 0xFFFF;
                 const uint16_t exponent = encodedExponent ^ 8848;

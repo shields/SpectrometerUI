@@ -208,7 +208,7 @@ int CH341Uart::read(uint8_t *buf, int length, unsigned int timeoutMs)
 {
     int transferred = 0;
     int r = libusb_bulk_transfer(m_handle, m_epIn, buf, length, &transferred, timeoutMs);
-    if (r < 0)
+    if (r < 0 && r != LIBUSB_ERROR_TIMEOUT)
     {
         throw runtime_error("Bulk read failed: " + libusbErrName(r));
     }
