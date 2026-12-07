@@ -368,6 +368,7 @@ private slots:
         }
         QVERIFY2(failure.isEmpty(), qPrintable(failure));
         const QDir dir(output.filePath(u"Captures/"_s + capture));
+        QVERIFY(QFileInfo(dir.path()).permissions().testFlags(QFile::ReadOther | QFile::ExeOther));
         QCOMPARE(readFile(dir, u"device-frame.bin"_s), actual);
         const auto csv = readFile(dir, u"spectrum.csv"_s).trimmed().split('\n');
         QCOMPARE(csv.size(), 662);

@@ -65,8 +65,10 @@ QString tm30(const Data &spectrum)
 QString Capture::save(const SpdData &measurement, const QString &documents)
 {
     const auto &spd = measurement.nativeSpd;
-    if (spd.isEmpty() || documents.isEmpty())
-        throw runtime_error("A spectrum and a Documents folder are required to save a capture");
+    if (spd.isEmpty())
+        throw runtime_error("Only a live reading from a Y2 spectrometer can be saved as a capture");
+    if (documents.isEmpty())
+        throw runtime_error("A Documents folder is required to save a capture");
     QDir captures(QDir(documents).filePath(u"Captures"_s));
     if (!captures.mkpath(u"."_s))
         throw runtime_error("Unable to create the Captures folder");
@@ -115,6 +117,10 @@ QString Capture::save(const SpdData &measurement, const QString &documents)
 
     const auto stamp = measurement.date.isValid() ? measurement.date : QDateTime::currentDateTimeUtc();
     const QString name = stamp.toUTC().toString(u"yyyyMMdd-HHmmss-zzz"_s) + u"-"_s + QUuid::createUuid().toString(QUuid::Id128).left(8);
+    constexpr auto folderPermissions = QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner | QFile::ReadGroup
+        | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther;
+    if (!QFile::setPermissions(staging.path(), folderPermissions))
+        throw runtime_error("Unable to set the capture folder's permissions");
     if (!captures.rename(staging.dirName(), name))
         throw runtime_error("Unable to publish the finished capture");
     temp.setAutoRemove(false);
