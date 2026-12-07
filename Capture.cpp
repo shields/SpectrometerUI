@@ -91,7 +91,7 @@ QString Capture::save(const SpdData &measurement, const QString &documents)
     const QJsonObject metadata{
         {u"device"_s, measurement.deviceId},
         {u"measured_at_utc"_s, measurement.date.toUTC().toString(Qt::ISODateWithMs)},
-        {u"exposure_ms"_s, measurement.exposureMs > 0 ? QJsonValue(measurement.exposureMs) : QJsonValue()},
+        {u"exposure_ms"_s, measurement.exposureMs > 0 ? QJsonValue(round(measurement.exposureMs * 1000) / 1000) : QJsonValue()},
         {u"exposure_mode"_s, measurement.exposureMode},
         {u"exposure_status"_s, measurement.exposureStatus},
         {u"samples"_s, spd.size()},

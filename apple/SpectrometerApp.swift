@@ -34,6 +34,7 @@ import UIKit
     @State private var exporting: Reading?
     @State private var chooseFolder = false
     @State private var saved: URL?
+    @State private var saveError: String?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -78,6 +79,9 @@ import UIKit
             if let error = instrument.error {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
+            if let saveError {
+                Text(saveError).foregroundStyle(.red).textSelection(.enabled)
+            }
             HStack {
                 Button("Save capture…", systemImage: "square.and.arrow.down") {
                     exporting = instrument.reading
@@ -98,6 +102,7 @@ import UIKit
         .padding(24)
         .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder]) { result in
             defer { exporting = nil }
+            saveError = nil
             do {
                 let directory = try result.get()
                 let scoped = directory.startAccessingSecurityScopedResource()
@@ -106,7 +111,7 @@ import UIKit
                 saved = try exporting?.save(in: directory)
             } catch {
                 if (error as NSError).code != NSUserCancelledError {
-                    instrument.error = error.localizedDescription
+                    saveError = error.localizedDescription
                 }
             }
         }
