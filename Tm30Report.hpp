@@ -6,6 +6,8 @@ struct SpdData;
 
 namespace Tm30 {
 
+constexpr int CRI_SAMPLE_COUNT = 14;
+
 enum class Status
 {
     Ok,
@@ -29,10 +31,14 @@ struct Report
     double v = 0.0;
     double ra = 0.0;
     double r9 = 0.0;
+    array<double, CRI_SAMPLE_COUNT> criR{};
     Details details;
 };
 
 Report report(const SpdData &measurement);
 const char *reason(Status status);
+
+// The CIE 13.3 test color samples TCS01 to TCS14 under D65, in sRGB.
+const array<Rgb, CRI_SAMPLE_COUNT> &criSampleColors();
 
 }

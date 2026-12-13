@@ -3,7 +3,7 @@ Spectrometer UI
 
 A small desktop application (C++23 and QML) providing a user interface for spectrometer measurements. The project can communicate with devices either via Qt's QSerialPort or directly through libusb. It computes TM-30 and CRI colour rendering metrics, among others.
 
-The native SwiftUI app for macOS shows a live ANSI/IES TM-30 color rendition report for the Y2 and saves full-resolution captures with the same report. [Build and run on a Mac](#native-macos-app)
+The native SwiftUI app for macOS shows a live ANSI/IES TM-30 color rendition report and live light metrics for the Y2, and saves full-resolution captures with the same report. [Build and run on a Mac](#native-macos-app)
 
 The [experimental iPad port](ipad/README.md) adds direct USB support for the Torch Bearer Y2 and a shareable capture with a TM-30 report.
 
@@ -18,9 +18,9 @@ On a Mac with Xcode 27 and CMake 3.31 or newer, run these commands from the chec
 open build/macos/app/Release/SpectrometerUI.app
 ```
 
-Connect the Y2 to the Mac by USB. The app starts reading as soon as it finds the Y2. If several CH340 serial ports are present, choose the Y2’s port from the menu; to find it, compare the list before and after plugging it in. Each new reading updates the full TM-30 report: Rf, Rg, CCT, Duv, CRI Ra and R9, the color vector graphic, local fidelity, chroma shift and hue shift for the 16 hue bins, fidelity for each of the 99 color evaluation samples, the test and reference spectra, and the measured spectral irradiance. The report appears only when the Y2 confirms a normal exposure, the spectrum covers 380–780 nm, and the CCT is from 1667 K to 25000 K; otherwise it states the reason instead of showing values. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 stops with an error, the app waits until you choose **Resume** or the serial ports change.
+Connect the Y2 to the Mac by USB. The app starts reading as soon as it finds the Y2. If several CH340 serial ports are present, choose the Y2’s port from the menu; to find it, compare the list before and after plugging it in. Each new reading updates two tabs. **Color Rendition** is the full TM-30 report: Rf, Rg, CCT, Duv, the color vector graphic, local fidelity, chroma shift and hue shift for the 16 hue bins, fidelity for each of the 99 color evaluation samples, the test and reference spectra at equal luminance, and CIE 13.3 Ra with the special indices R1–R14. **Metrics** shows illuminance, CCT, Duv, melanopic EDI and DER, total irradiance, peak and dominant wavelength, chromaticity, S/P ratio, blue-light hazard, PPFD and PAR, above the measured spectral irradiance. Both tabs show values only when the Y2 confirms a normal exposure; Color Rendition also needs a spectrum that covers 380–780 nm and a CCT from 1667 K to 25000 K. Otherwise a tab states the reason instead of showing values. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 stops with an error, the app waits until you choose **Resume** or the serial ports change.
 
-Choose **Save capture…** to freeze the displayed reading for export while live acquisition continues. Pick a destination folder. Inside `Captures/`, each measurement has its own folder with the full `spectrum.csv`, original `device-frame.bin`, exposure, timestamp and the main TM-30 values in `measurement.json`, and `report.html`, a self-contained copy of the TM-30 report shown on screen. **Show in Finder** selects the saved folder so you can share the whole capture.
+Choose **Save capture…** to freeze the displayed reading for export while live acquisition continues. Pick a destination folder. Inside `Captures/`, each measurement has its own folder with the full `spectrum.csv`, original `device-frame.bin`, exposure, timestamp and the main TM-30, CRI and light metric values in `measurement.json`, and `report.html`, a self-contained copy of both tabs. **Show in Finder** selects the saved folder so you can share the whole capture.
 
 ## Requirements
 

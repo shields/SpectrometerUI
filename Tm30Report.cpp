@@ -4,13 +4,15 @@
 #include "Ohno2013.hpp"
 #include "SpdData.hpp"
 #include "Cri.hpp"
+#include "CriData.hpp"
+#include "Metrics.hpp"
 
 namespace Tm30 {
 
 namespace {
 
-// Below 1667 K the Robertson CCT that CRI uses has no isotherms, so Ra and R9 would use the wrong
-// reference, and below about 1140 K some TM-30 hue bins hold no color samples.
+// Below 1667 K the Robertson CCT that CRI uses has no isotherms, so Ra and R1 to R14 would use the
+// wrong reference, and below about 1140 K some TM-30 hue bins hold no color samples.
 constexpr double minimumCct = 1667.0;
 constexpr double maximumCct = 25000.0;
 
@@ -34,13 +36,15 @@ Status evaluate(const SpdData &measurement, Report &report)
     const auto &spd = measurement.nativeSpd;
     if (spd.isEmpty() || spd.first().first > 380.0 || spd.last().first < 780.0)
         return Status::NoCoverage;
-    if (!measurement.deviceFrame.isEmpty() || !measurement.exposureStatus.isEmpty())
+    switch (Metrics::exposure(measurement))
     {
-        if (measurement.exposureStatus == u"UNDER"_s)
+        case Metrics::Status::Underexposed:
             return Status::Underexposed;
-        if (measurement.exposureStatus == u"OVER"_s)
+        case Metrics::Status::Saturated:
             return Status::Saturated;
-        if (measurement.exposureStatus != u"NORMAL"_s)
+        case Metrics::Status::Ok:
+            break;
+        default:
             return Status::ExposureUnknown;
     }
 
@@ -79,10 +83,12 @@ Status evaluate(const SpdData &measurement, Report &report)
         return Status::NotFinite;
     report.ra = cri.Ra;
     report.r9 = cri.R[8];
+    ranges::copy_n(cri.R.begin(), CRI_SAMPLE_COUNT, report.criR.begin());
 
     const auto &d = report.details;
     const bool ok = ranges::all_of(d.binCount, [](int count) { return count > 0; })
         && allFinite(array{report.duv, report.x, report.y, report.u, report.v, report.ra, report.r9, d.rf, d.rg})
+        && allFinite(report.criR)
         && allFinite(d.rfHj) && allFinite(d.rcsHj) && allFinite(d.rhsHj)
         && allFinite(d.cvgReference) && allFinite(d.cvgTest) && allFinite(d.rfCes)
         && allFinite(d.test) && allFinite(d.reference);
@@ -111,17 +117,37 @@ const char *reason(Status status)
         case Status::NoSignal:
             return "No visible light was measured.";
         case Status::Underexposed:
-            return "The reading is underexposed. Wait for automatic exposure to settle or add light.";
+            return Metrics::reason(Metrics::Status::Underexposed);
         case Status::Saturated:
-            return "The reading is saturated. Reduce the light or the exposure time.";
+            return Metrics::reason(Metrics::Status::Saturated);
         case Status::ExposureUnknown:
-            return "The spectrometer did not confirm a good exposure for this reading.";
+            return Metrics::reason(Metrics::Status::ExposureUnknown);
         case Status::CctOutOfRange:
             return "The TM-30 report covers sources with a CCT from 1667 K to 25000 K.";
         case Status::NotFinite:
             return "TM-30 could not be calculated for this spectrum.";
     }
     return "Unknown TM-30 status.";
+}
+
+const array<Rgb, CRI_SAMPLE_COUNT> &criSampleColors()
+{
+    static const array<Rgb, CRI_SAMPLE_COUNT> colors = [] {
+        array<Rgb, CRI_SAMPLE_COUNT> result;
+        for (int sample = 0; sample < CRI_SAMPLE_COUNT; ++sample)
+        {
+            Data reflectance;
+            for (int i = 0; i < CriData::TCS_N; ++i)
+                reflectance.append({380.0 + 5.0 * i, CriData::TCS[sample][i]});
+            VisData resampled;
+            DataSeqIterp interpolate(reflectance);
+            for (int nm = 380; nm <= 780; ++nm)
+                resampled.append(interpolate.get(nm));
+            result[sample] = surfaceColor(resampled);
+        }
+        return result;
+    }();
+    return colors;
 }
 
 }

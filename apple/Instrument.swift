@@ -25,6 +25,13 @@ struct CesSample: Sendable, Identifiable {
     var id: Int { number }
 }
 
+struct CriSample: Sendable, Identifiable {
+    let number: Int
+    let r: Double
+    let color: Color
+    var id: Int { number }
+}
+
 struct SpectrumPoint: Sendable, Identifiable {
     let wavelength: Double
     let test: Double
@@ -36,6 +43,7 @@ struct Tm30Result: Sendable {
     let cct, duv, x, y, u, v, ra, r9, rf, rg: Double
     let hues: [Hue]
     let samples: [CesSample]
+    let cri: [CriSample]
     let spectrum: [SpectrumPoint]
 }
 
@@ -48,7 +56,7 @@ enum Tm30: Sendable {
         guard Int(report.status) == Int(Y2_TM30_OK),
               let rfHj = report.rf_hj, let rcsHj = report.rcs_hj, let rhsHj = report.rhs_hj,
               let reference = report.cvg_reference_xy, let test = report.cvg_test_xy,
-              let rfCes = report.rf_ces, let testSpd = report.test_spd,
+              let rfCes = report.rf_ces, let criR = report.cri_r, let testSpd = report.test_spd,
               let referenceSpd = report.reference_spd
         else {
             self = .unavailable(report.reason.map { String(cString: $0) } ?? "TM-30 is unavailable")
@@ -63,6 +71,9 @@ enum Tm30: Sendable {
         let samples = (0..<Int(Y2_TM30_SAMPLES)).map { index in
             CesSample(number: index + 1, rf: rfCes[index], color: Color(y2_sample_color(Int32(index))))
         }
+        let cri = (0..<Int(Y2_CRI_SAMPLES)).map { index in
+            CriSample(number: index + 1, r: criR[index], color: Color(y2_cri_color(Int32(index))))
+        }
         let spectrum = (0..<Int(Y2_TM30_POINTS)).map { index in
             SpectrumPoint(wavelength: Double(Int(Y2_TM30_FIRST_NM) + index),
                           test: testSpd[index], reference: referenceSpd[index])
@@ -70,7 +81,36 @@ enum Tm30: Sendable {
         self = .available(Tm30Result(
             cct: report.cct, duv: report.duv, x: report.x, y: report.y, u: report.u, v: report.v,
             ra: report.ra, r9: report.r9, rf: report.rf, rg: report.rg,
-            hues: hues, samples: samples, spectrum: spectrum))
+            hues: hues, samples: samples, cri: cri, spectrum: spectrum))
+    }
+}
+
+struct MetricsResult: Sendable {
+    let illuminance, irradiance, minNm, maxNm, x, y, u, v, peakWavelength: Double
+    let cct, duv, dominantWavelength: Double?
+    let spRatio, melanopicEdi, melanopicDer, blueLightHazard, blueLightEfficacy, par, ppfd: Double
+}
+
+enum Metrics: Sendable {
+    case available(MetricsResult)
+    case unavailable(String)
+
+    init(_ handle: OpaquePointer) {
+        let metrics = y2_reading_metrics(handle)
+        guard Int(metrics.status) == Int(Y2_METRICS_OK) else {
+            self = .unavailable(metrics.reason.map { String(cString: $0) } ?? "The light metrics are unavailable")
+            return
+        }
+        let hasCct = metrics.cct > 0
+        self = .available(MetricsResult(
+            illuminance: metrics.illuminance, irradiance: metrics.irradiance,
+            minNm: metrics.min_nm, maxNm: metrics.max_nm,
+            x: metrics.x, y: metrics.y, u: metrics.u, v: metrics.v, peakWavelength: metrics.peak_nm,
+            cct: hasCct ? metrics.cct : nil, duv: hasCct ? metrics.duv : nil,
+            dominantWavelength: metrics.dominant_nm > 0 ? metrics.dominant_nm : nil,
+            spRatio: metrics.sp_ratio, melanopicEdi: metrics.melanopic_edi, melanopicDer: metrics.melanopic_der,
+            blueLightHazard: metrics.blue_light_hazard, blueLightEfficacy: metrics.blue_light_efficacy,
+            par: metrics.par, ppfd: metrics.ppfd))
     }
 }
 
@@ -88,6 +128,7 @@ final class Reading {
     let exposureStatus: String
     let samples: [Sample]
     let tm30: Tm30
+    let metrics: Metrics
 
     init(_ handle: OpaquePointer) {
         self.handle = handle
@@ -96,6 +137,7 @@ final class Reading {
         exposure = info.exposure_ms
         exposureStatus = String(cString: info.exposure_status)
         tm30 = Tm30(handle)
+        metrics = Metrics(handle)
         samples = (0..<info.count).map { index in
             let point = y2_sample(handle, index)
             return Sample(wavelength: point.wavelength, irradiance: point.irradiance)

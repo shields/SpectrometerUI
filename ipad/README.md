@@ -2,7 +2,7 @@
 
 This is an experimental direct-USB port of SpectrometerUI for an M-series iPad. The Qt app talks to an embedded USBDriverKit extension. The extension opens the CH340 USB interface at 115200 baud, 8N1. The app queries the instrument ID, wavelength range and exposure before starting a measurement. The physical USB path still needs testing on an iPad.
 
-The optional SwiftUI app shares the Mac app’s live TM-30 report, capture controls, and measurement engine. Build it on your Mac with `ipad/build.sh --swiftui --unsigned`. This produces the unsigned app under `build/ipad/unsigned-swiftui/`. The signed development variant uses `ipad/build.sh --swiftui` and `build/ipad/device-swiftui/`. Running a development build on the iPad requires Developer Mode. TestFlight distribution requires the team’s approved DriverKit USB distribution entitlement and distribution profiles. [Apple’s DriverKit signing guide](https://developer.apple.com/forums/thread/809202)
+The optional SwiftUI app shares the Mac app’s live TM-30 report and light metrics, capture controls, and measurement engine. Build it on your Mac with `ipad/build.sh --swiftui --unsigned`. This produces the unsigned app under `build/ipad/unsigned-swiftui/`. The signed development variant uses `ipad/build.sh --swiftui` and `build/ipad/device-swiftui/`. Running a development build on the iPad requires Developer Mode. TestFlight distribution requires the team’s approved DriverKit USB distribution entitlement and distribution profiles. [Apple’s DriverKit signing guide](https://developer.apple.com/forums/thread/809202)
 
 ## Build on a Mac
 
@@ -45,7 +45,7 @@ While awaiting the grant, `ipad/build.sh --swiftui --archive --unsigned` checks 
 
 ## Read and save a measurement
 
-In the SwiftUI app, enable **Y2Driver** in iPad Settings under **Drivers**, and connect the Y2 directly by USB. The app starts reading when it opens and updates the TM-30 report with each reading. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 was not connected when the app opened, or it stops with an error, tap **Resume** once it is connected. Tap **Save capture…** and choose a folder in Files. The app writes the selected reading and its report under `Captures/` in that folder.
+In the SwiftUI app, enable **Y2Driver** in iPad Settings under **Drivers**, and connect the Y2 directly by USB. The app starts reading when it opens and updates the Color Rendition and Metrics tabs with each reading. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 was not connected when the app opened, or it stops with an error, tap **Resume** once it is connected. Tap **Save capture…** and choose a folder in Files. The app writes the selected reading and its report under `Captures/` in that folder.
 
 ### Qt app
 
@@ -53,7 +53,7 @@ In the SwiftUI app, enable **Y2Driver** in iPad Settings under **Drivers**, and 
 2. In SpectrometerUI choose **Open → Spectrometer device**, accept the range, then select **Single**. Check that the device ID begins with `Y2` and the plot responds to a change in illumination under **Continuous**.
 3. Choose **Save → Save capture and TM-30 report**. In Files open **On My iPad → SpectrometerUI → Captures** and find the folder named by the save confirmation. Long-press the folder and choose **Compress** to send the whole measurement by AirDrop or save it to iCloud Drive.
 4. For a unit reporting 340–1000 nm, check that `spectrum.csv` has 661 data rows and includes both endpoints. This remains true when the live display shows a narrower band. `measurement.json` records the UTC capture time, exposure and wavelength range. `device-frame.bin` preserves the complete USB-serial protocol response for that spectrum, including its checksum.
-5. Open `report.html` in a browser to see the full TM-30 report: Rf, Rg, CCT, Duv, the color vector graphic, local fidelity, chroma shift and hue shift for the 16 hue bins, fidelity for the 99 color evaluation samples, the test and reference spectra, and the full measured spectrum. It uses SpectrometerUI’s TM-30-18 calculation over 380–780 nm. The report is self-contained and can be shared by itself.
+5. Open `report.html` in a browser to see the full TM-30 report: Rf, Rg, CCT, Duv, the color vector graphic, local fidelity, chroma shift and hue shift for the 16 hue bins, fidelity for the 99 color evaluation samples, the test and reference spectra, and CRI R1–R14. Below it are the light metrics and the full measured spectrum. The light metrics cover the wavelength range accepted in step 2, which the report states. It uses SpectrometerUI’s TM-30-18 calculation over 380–780 nm. The report is self-contained and can be shared by itself.
 
 ## Linux and macOS verification
 

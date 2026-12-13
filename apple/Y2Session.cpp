@@ -2,6 +2,7 @@
 #include "TorchBearerWorker.hpp"
 #include "Capture.hpp"
 #include "Tm30Report.hpp"
+#include "Metrics.hpp"
 #include <QCoreApplication>
 #include <QPointer>
 
@@ -185,6 +186,8 @@ static_assert(Y2_TM30_OK == int(Tm30::Status::Ok));
 static_assert(Y2_TM30_BINS == Tm30::BIN_COUNT);
 static_assert(Y2_TM30_SAMPLES == Tm30::SAMPLE_COUNT);
 static_assert(Y2_TM30_POINTS == g_limitedVisSize);
+static_assert(Y2_CRI_SAMPLES == Tm30::CRI_SAMPLE_COUNT);
+static_assert(Y2_METRICS_OK == int(Metrics::Status::Ok));
 
 Y2Tm30 y2_reading_tm30(const Y2Reading *reading)
 {
@@ -211,6 +214,7 @@ Y2Tm30 y2_reading_tm30(const Y2Reading *reading)
         .cvg_reference_xy = reading->cvgReference.data(),
         .cvg_test_xy = reading->cvgTest.data(),
         .rf_ces = d.rfCes.data(),
+        .cri_r = report.criR.data(),
         .test_spd = d.test.constData(),
         .reference_spd = d.reference.constData(),
     };
@@ -229,6 +233,41 @@ Y2Color y2_bin_color(int bin)
 Y2Color y2_sample_color(int sample)
 {
     return color(Tm30::sampleColors().at(size_t(sample)));
+}
+
+Y2Color y2_cri_color(int sample)
+{
+    return color(Tm30::criSampleColors().at(size_t(sample)));
+}
+
+Y2Metrics y2_reading_metrics(const Y2Reading *reading)
+{
+    const auto metrics = Metrics::report(*reading->data);
+    if (metrics.status != Metrics::Status::Ok)
+        return {.status = int(metrics.status), .reason = Metrics::reason(metrics.status)};
+    return {
+        .status = Y2_METRICS_OK,
+        .reason = nullptr,
+        .illuminance = metrics.illuminance,
+        .irradiance = metrics.irradiance,
+        .min_nm = metrics.minNm,
+        .max_nm = metrics.maxNm,
+        .x = metrics.x,
+        .y = metrics.y,
+        .u = metrics.u,
+        .v = metrics.v,
+        .cct = metrics.cct,
+        .duv = metrics.duv,
+        .peak_nm = metrics.peakWavelength,
+        .dominant_nm = metrics.dominantWavelength,
+        .sp_ratio = metrics.spRatio,
+        .melanopic_edi = metrics.melanopicEdi,
+        .melanopic_der = metrics.melanopicDer,
+        .blue_light_hazard = metrics.blueLightHazard,
+        .blue_light_efficacy = metrics.blueLightEfficacy,
+        .par = metrics.par,
+        .ppfd = metrics.ppfd,
+    };
 }
 
 void y2_release_reading(Y2Reading *reading)

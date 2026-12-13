@@ -511,27 +511,33 @@ Rgb binColor(int bin)
     return colors.at(size_t(bin));
 }
 
+Rgb surfaceColor(const VisData &reflectance)
+{
+    static const VisData d65 = CieDIlluminantData::getSpd(6504.0);
+    static const double whiteY = CieXyz1931TwoDegData::getXyzFromSpdLimited(d65).Y;
+    auto encode = [](double linear) {
+        const double v = clamp(linear, 0.0, 1.0);
+        const double srgb = v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
+        return static_cast<uint8_t>(lround(srgb * 255.0));
+    };
+    const auto reflected = views::zip(reflectance, d65) | views::transform([](auto &&zipped) {
+        return get<0>(zipped) * get<1>(zipped);
+    }) | ranges::to<VisData>();
+    const XYZ xyz = CieXyz1931TwoDegData::getXyzFromSpdLimited(reflected);
+    const double X = xyz.X / whiteY, Y = xyz.Y / whiteY, Z = xyz.Z / whiteY;
+    return {
+        encode(3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z),
+        encode(-0.9692660 * X + 1.8760108 * Y + 0.0415560 * Z),
+        encode(0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z),
+    };
+}
+
 const array<Rgb, SAMPLE_COUNT> &sampleColors()
 {
     static const array<Rgb, SAMPLE_COUNT> colors = [] {
-        const auto d65 = CieDIlluminantData::getSpd(6504.0);
-        const double whiteY = CieXyz1931TwoDegData::getXyzFromSpdLimited(d65).Y;
-        auto encode = [](double linear) {
-            const double v = clamp(linear, 0.0, 1.0);
-            const double srgb = v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
-            return static_cast<uint8_t>(lround(srgb * 255.0));
-        };
         array<Rgb, SAMPLE_COUNT> result;
         for (int s = 0; s < SAMPLE_COUNT; ++s)
-        {
-            const XYZ xyz = CieXyz1931TwoDegData::getXyzFromSpdLimited(cesSPD(d65, s));
-            const double X = xyz.X / whiteY, Y = xyz.Y / whiteY, Z = xyz.Z / whiteY;
-            result[s] = {
-                encode(3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z),
-                encode(-0.9692660 * X + 1.8760108 * Y + 0.0415560 * Z),
-                encode(0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z),
-            };
-        }
+            result[s] = surfaceColor(cesReflectance(s) | ranges::to<VisData>());
         return result;
     }();
     return colors;

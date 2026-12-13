@@ -1,7 +1,9 @@
 #include "Capture.hpp"
+#include "Metrics.hpp"
 #include "Tm30.hpp"
 #include <QTemporaryDir>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QUuid>
 
@@ -35,12 +37,31 @@ const char *statusName(Tm30::Status status)
     return "unknown";
 }
 
+const char *statusName(Metrics::Status status)
+{
+    switch (status)
+    {
+        case Metrics::Status::Ok: return "ok";
+        case Metrics::Status::NoSignal: return "no_signal";
+        case Metrics::Status::Underexposed: return "underexposed";
+        case Metrics::Status::Saturated: return "saturated";
+        case Metrics::Status::ExposureUnknown: return "exposure_unknown";
+        case Metrics::Status::NotFinite: return "not_finite";
+    }
+    return "unknown";
+}
+
 QString num(double value, int decimals)
 {
     QString text = QString::number(value, 'f', decimals);
     if (text.startsWith(u'-') && ranges::all_of(text.sliced(1), [](QChar c) { return c == u'0' || c == u'.'; }))
         text.remove(0, 1);
     return text;
+}
+
+QString significant(double value)
+{
+    return abs(value) >= 1000.0 ? num(value, 0) : QString::number(value, 'g', 4);
 }
 
 QString hex(const Tm30::Rgb &color)
@@ -165,11 +186,16 @@ QString svgBars(const double *values, int count, double low, double high, const 
     return svg;
 }
 
-QString html(const SpdData &measurement, const Tm30::Report &report, const QString &points, double peak)
+double criLow(const Tm30::Report &report)
+{
+    return min(0.0, floor(ranges::min(report.criR) / 20.0) * 20.0);
+}
+
+QString html(const SpdData &measurement, const Tm30::Report &report, const Metrics::Report &metrics, const QString &points, double peak)
 {
     const auto &spd = measurement.nativeSpd;
     QString page = u"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>Spectrum and TM-30 report</title><style>"
+        "<title>Spectrum, color rendition and light metrics</title><style>"
         ":root{color-scheme:light dark;--fg:#1b1b1b;--bg:#fff;--muted:#555;--grid:#ccc}"
         "@media (prefers-color-scheme:dark){:root{--fg:#ececec;--bg:#161616;--muted:#aaa;--grid:#444}}"
         "body{font:16px system-ui;max-width:64rem;margin:2rem auto;padding:0 1rem;color:var(--fg);background:var(--bg)}"
@@ -185,13 +211,14 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const QStri
     if (measurement.exposureMs > 0)
         page += u"<p>Exposure %1 ms &nbsp; %2 &nbsp; %3</p>"_s.arg(measurement.exposureMs).arg(measurement.exposureMode.toHtmlEscaped(), measurement.exposureStatus.toHtmlEscaped());
 
+    const auto item = [](const QString &name, const QString &value) { return u"<div><dt>%1</dt><dd>%2</dd></div>"_s.arg(name, value); };
     const auto &d = report.details;
+    page += u"<h2>Color rendition</h2>"_s;
     if (report.status != Tm30::Status::Ok)
         page += u"<p class='unavailable'>%1</p>"_s.arg(QString::fromUtf8(Tm30::reason(report.status)).toHtmlEscaped());
     else
     {
-        const auto item = [](const QString &name, const QString &value) { return u"<div><dt>%1</dt><dd>%2</dd></div>"_s.arg(name, value); };
-        page += u"<h2>TM-30 summary</h2><dl>"_s
+        page += u"<dl>"_s
             + item(u"Rf"_s, num(d.rf, 1)) + item(u"Rg"_s, num(d.rg, 1))
             + item(u"CCT (K)"_s, num(report.cct, 0)) + item(u"Duv"_s, num(report.duv, 4))
             + item(u"Rf,h1"_s, num(d.rfHj[0], 1)) + item(u"Rcs,h1 (%)"_s, num(d.rcsHj[0], 1))
@@ -200,7 +227,7 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const QStri
             + item(u"u&prime;"_s, num(report.u, 4)) + item(u"v&prime;"_s, num(report.v, 4)) + u"</dl><div class='figures'>"_s;
         const auto bin = [](int j) { return hex(Tm30::binColor(j)); };
         page += figure(u"Color vector graphic (hue bins 1-16; arrows run from reference to test)"_s, u"Color vector graphic"_s, svgCvg(report));
-        page += figure(u"Test and reference spectra, 380-780 nm"_s, u"Test and reference spectral power distributions"_s, svgSpd(report));
+        page += figure(u"Test and reference spectra at equal luminance, 380-780 nm"_s, u"Test and reference spectral power distributions"_s, svgSpd(report));
         page += figure(u"Local color fidelity Rf,hj by hue bin (0-100)"_s, u"Local color fidelity by hue bin"_s,
             svgBars(d.rfHj.data(), Tm30::BIN_COUNT, 0, 100, bin, true, u"Hue bin"_s, 0));
         page += figure(u"Local chroma shift Rcs,hj by hue bin (%)"_s, u"Local chroma shift by hue bin"_s,
@@ -209,10 +236,38 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const QStri
             svgBars(d.rhsHj.data(), Tm30::BIN_COUNT, -0.5, 0.5, bin, true, u"Hue bin"_s, 1));
         page += figure(u"Color sample fidelity Rf,CES for the 99 color evaluation samples"_s, u"Color sample fidelity for the 99 color evaluation samples"_s,
             svgBars(d.rfCes.data(), Tm30::SAMPLE_COUNT, 0, 100, [](int i) { return hex(Tm30::sampleColors()[i]); }, false, u"CES 1-99"_s, 0));
+        page += figure(u"CIE 13.3 special color rendering indices R1-R14"_s, u"CIE special color rendering indices R1 to R14"_s,
+            svgBars(report.criR.data(), Tm30::CRI_SAMPLE_COUNT, criLow(report), 100, [](int i) { return hex(Tm30::criSampleColors()[i]); }, true,
+                u"Test color sample"_s, 0));
         page += u"</div>"_s;
     }
 
-    page += u"<h2>Spectral irradiance</h2><svg viewBox='0 0 600 150' width='600' role='img' aria-label='Full measured spectrum'>"
+    page += u"<h2>Light metrics</h2>"_s;
+    if (metrics.status != Metrics::Status::Ok)
+        page += u"<p class='unavailable'>%1</p>"_s.arg(QString::fromUtf8(Metrics::reason(metrics.status)).toHtmlEscaped());
+    else
+    {
+        const QString none = u"—"_s;
+        page += u"<p>Calculated from the measured spectrum between %1 and %2 nm.</p><dl>"_s.arg(metrics.minNm).arg(metrics.maxNm)
+            + item(u"Illuminance (lx)"_s, significant(metrics.illuminance))
+            + item(u"Irradiance (W/m²)"_s, significant(metrics.irradiance))
+            + item(u"CCT (K)"_s, metrics.cct > 0 ? num(metrics.cct, 0) : none)
+            + item(u"Duv"_s, metrics.cct > 0 ? num(metrics.duv, 4) : none)
+            + item(u"x"_s, num(metrics.x, 4)) + item(u"y"_s, num(metrics.y, 4))
+            + item(u"u&prime;"_s, num(metrics.u, 4)) + item(u"v&prime;"_s, num(metrics.v, 4))
+            + item(u"Peak wavelength (nm)"_s, num(metrics.peakWavelength, 0))
+            + item(u"Dominant wavelength (nm)"_s, metrics.dominantWavelength > 0 ? num(metrics.dominantWavelength, 0) : none)
+            + item(u"S/P ratio"_s, num(metrics.spRatio, 2))
+            + item(u"Melanopic EDI (lx)"_s, significant(metrics.melanopicEdi))
+            + item(u"Melanopic DER"_s, num(metrics.melanopicDer, 3))
+            + item(u"Blue-light hazard E<sub>B</sub> (W/m²)"_s, significant(metrics.blueLightHazard))
+            + item(u"Blue-light hazard efficacy (mW/lm)"_s, significant(metrics.blueLightEfficacy * 1000.0))
+            + item(u"PAR, 400-700 nm (W/m²)"_s, significant(metrics.par))
+            + item(u"PPFD (µmol/(m²·s))"_s, significant(metrics.ppfd))
+            + u"</dl>"_s;
+    }
+
+    page += u"<h3>Spectral irradiance</h3><svg viewBox='0 0 600 150' width='600' role='img' aria-label='Full measured spectrum'>"
             "<polyline points='%1' fill='none' stroke='#17669d' stroke-width='1.5'/></svg>"
             "<p>%2–%3 nm · %4 samples · peak %5 W m⁻² nm⁻¹</p>"_s
         .arg(points).arg(spd.first().first).arg(spd.last().first).arg(spd.size()).arg(peak);
@@ -223,9 +278,15 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const QStri
         for (int j = 0; j < Tm30::BIN_COUNT; ++j)
             page += u"<tr><td>%1</td><td>%2</td><td>%3</td><td>%4</td></tr>"_s
                 .arg(j + 1).arg(num(d.rfHj[j], 1), num(d.rcsHj[j], 1), num(d.rhsHj[j], 3));
-        page += u"</table></details>"_s;
+        page += u"</table></details><details><summary>CIE 13.3 color rendering indices</summary><table><tr><th>Ra</th>"_s;
+        for (int i = 0; i < Tm30::CRI_SAMPLE_COUNT; ++i)
+            page += u"<th>R%1</th>"_s.arg(i + 1);
+        page += u"</tr><tr><td>%1</td>"_s.arg(num(report.ra, 1));
+        for (const double value : report.criR)
+            page += u"<td>%1</td>"_s.arg(num(value, 1));
+        page += u"</tr></table></details>"_s;
     }
-    page += u"<footer>Calculated with the ANSI/IES TM-30-18 method. Colors are for orientation only.</footer></body></html>"_s;
+    page += u"<footer>Color rendition is calculated with the ANSI/IES TM-30-18 method and CIE 13.3. Colors are for orientation only.</footer></body></html>"_s;
     return page;
 }
 
@@ -278,11 +339,41 @@ QString Capture::save(const SpdData &measurement, const QString &documents, cons
         tm30.insert(u"rg"_s, report.details.rg);
         tm30.insert(u"cct"_s, report.cct);
         tm30.insert(u"duv"_s, report.duv);
+        tm30.insert(u"cri_ra"_s, report.ra);
+        QJsonArray criR;
+        for (const double value : report.criR)
+            criR.append(value);
+        tm30.insert(u"cri_r"_s, criR);
     }
     metadata.insert(u"tm30"_s, tm30);
+    const auto metrics = Metrics::report(measurement);
+    QJsonObject light{{u"status"_s, QString::fromLatin1(statusName(metrics.status))}};
+    if (metrics.status == Metrics::Status::Ok)
+    {
+        light.insert(u"first_nm"_s, metrics.minNm);
+        light.insert(u"last_nm"_s, metrics.maxNm);
+        light.insert(u"illuminance_lx"_s, metrics.illuminance);
+        light.insert(u"irradiance_W_m-2"_s, metrics.irradiance);
+        light.insert(u"x"_s, metrics.x);
+        light.insert(u"y"_s, metrics.y);
+        light.insert(u"u_prime"_s, metrics.u);
+        light.insert(u"v_prime"_s, metrics.v);
+        light.insert(u"cct_K"_s, metrics.cct > 0 ? QJsonValue(metrics.cct) : QJsonValue());
+        light.insert(u"duv"_s, metrics.cct > 0 ? QJsonValue(metrics.duv) : QJsonValue());
+        light.insert(u"peak_nm"_s, metrics.peakWavelength);
+        light.insert(u"dominant_nm"_s, metrics.dominantWavelength > 0 ? QJsonValue(metrics.dominantWavelength) : QJsonValue());
+        light.insert(u"sp_ratio"_s, metrics.spRatio);
+        light.insert(u"melanopic_edi_lx"_s, metrics.melanopicEdi);
+        light.insert(u"melanopic_der"_s, metrics.melanopicDer);
+        light.insert(u"blue_light_hazard_W_m-2"_s, metrics.blueLightHazard);
+        light.insert(u"blue_light_hazard_efficacy_W_lm-1"_s, metrics.blueLightEfficacy);
+        light.insert(u"par_W_m-2"_s, metrics.par);
+        light.insert(u"ppfd_umol_m-2_s-1"_s, metrics.ppfd);
+    }
+    metadata.insert(u"metrics"_s, light);
     writeFile(staging, u"measurement.json"_s, QJsonDocument(metadata).toJson());
 
-    writeFile(staging, u"report.html"_s, html(measurement, report, points, peak).toUtf8());
+    writeFile(staging, u"report.html"_s, html(measurement, report, metrics, points, peak).toUtf8());
 
     const auto stamp = measurement.date.isValid() ? measurement.date : QDateTime::currentDateTimeUtc();
     const QString name = stamp.toUTC().toString(u"yyyyMMdd-HHmmss-zzz"_s) + u"-"_s + QUuid::createUuid().toString(QUuid::Id128).left(8);

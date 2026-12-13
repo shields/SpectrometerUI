@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "Capture.hpp"
@@ -303,8 +304,9 @@ private slots:
                 const auto tm30 = y2_reading_tm30(selected.get());
                 QCOMPARE(tm30.status, int(Y2_TM30_OK));
                 for (const auto *array : {tm30.rf_hj, tm30.rcs_hj, tm30.rhs_hj, tm30.cvg_reference_xy, tm30.cvg_test_xy,
-                                          tm30.rf_ces, tm30.test_spd, tm30.reference_spd})
+                                          tm30.rf_ces, tm30.cri_r, tm30.test_spd, tm30.reference_spd})
                     QVERIFY(array);
+                QCOMPARE(tm30.cri_r[8], tm30.r9);
                 SpdData rebuilt;
                 rebuilt.exposureStatus = u"NORMAL"_s;
                 for (size_t i = 0; i < info.count; ++i)
@@ -317,6 +319,27 @@ private slots:
                 QVERIFY(qAbs(tm30.rf - direct.details.rf) <= 1e-12);
                 QVERIFY(qAbs(tm30.rg - direct.details.rg) <= 1e-12);
                 QVERIFY(qAbs(tm30.cct - direct.cct) <= 1e-12);
+                for (int i = 0; i < Y2_CRI_SAMPLES; ++i)
+                    QVERIFY(qAbs(tm30.cri_r[i] - direct.criR[i]) <= 1e-12);
+                const auto metrics = y2_reading_metrics(selected.get());
+                QCOMPARE(metrics.status, int(Y2_METRICS_OK));
+                QVERIFY(metrics.reason == nullptr);
+                double irradiance = 0.0;
+                for (qsizetype i = 1; i < rebuilt.nativeSpd.size(); ++i)
+                    irradiance += (rebuilt.nativeSpd[i].first - rebuilt.nativeSpd[i - 1].first)
+                        * (rebuilt.nativeSpd[i].second + rebuilt.nativeSpd[i - 1].second) / 2.0;
+                QVERIFY(qAbs(metrics.irradiance - irradiance) <= 1e-12 * irradiance);
+                QCOMPARE(metrics.min_nm, 340.);
+                QCOMPARE(metrics.max_nm, 1000.);
+                for (const double value : {metrics.illuminance, metrics.melanopic_edi, metrics.melanopic_der, metrics.sp_ratio,
+                                           metrics.blue_light_hazard, metrics.blue_light_efficacy, metrics.par, metrics.ppfd})
+                    QVERIFY(isfinite(value) && value > 0.0);
+                QVERIFY(qAbs(metrics.cct - tm30.cct) < 1.0);
+                const auto criColor = y2_cri_color(13);
+                const auto expectedCri = Tm30::criSampleColors()[13];
+                QCOMPARE(int(criColor.red), int(expectedCri[0]));
+                QCOMPARE(int(criColor.green), int(expectedCri[1]));
+                QCOMPARE(int(criColor.blue), int(expectedCri[2]));
                 const auto bin = y2_bin_color(0);
                 const auto expectedBin = Tm30::binColor(0);
                 QCOMPARE(int(bin.red), int(expectedBin[0]));
@@ -412,15 +435,24 @@ private slots:
         QCOMPARE(meta.value(u"exposure_ms"_s).toDouble(), 30.);
         const auto report = readFile(dir, u"report.html"_s);
         for (const auto *label : {"661 samples", "Rf", "Rg", "Color vector graphic", "Local chroma shift", "Local hue shift",
-                                  "Local color fidelity", "Rf,CES", "Relative power (equal luminance)", "manual", "NORMAL"})
+                                  "Local color fidelity", "Rf,CES", "Relative power (equal luminance)", "manual", "NORMAL",
+                                  "R1-R14", "Light metrics", "Illuminance (lx)", "Melanopic EDI (lx)", "PPFD"})
             QVERIFY2(report.contains(label), label);
-        QCOMPARE(report.count("<figure"), 6);
+        QVERIFY(report.contains(native ? "between 340 and 1000 nm" : "between 470 and 630 nm"));
+        QCOMPARE(report.count("<figure"), 7);
         QVERIFY(!report.contains("<script"));
         QVERIFY(!report.contains("http"));
         const auto tm30 = meta.value(u"tm30"_s).toObject();
         QCOMPARE(tm30.value(u"status"_s).toString(), u"ok"_s);
         for (const auto *key : {"rf", "rg", "cct", "duv"})
             QVERIFY2(isfinite(tm30.value(QString::fromLatin1(key)).toDouble(qQNaN())), key);
+        QCOMPARE(tm30.value(u"cri_r"_s).toArray().size(), 14);
+        const auto metrics = meta.value(u"metrics"_s).toObject();
+        QCOMPARE(metrics.value(u"status"_s).toString(), u"ok"_s);
+        QCOMPARE(metrics.value(u"first_nm"_s).toDouble(), native ? 340. : 470.);
+        QCOMPARE(metrics.value(u"last_nm"_s).toDouble(), native ? 1000. : 630.);
+        for (const auto *key : {"illuminance_lx", "irradiance_W_m-2", "melanopic_edi_lx", "ppfd_umol_m-2_s-1"})
+            QVERIFY2(metrics.value(QString::fromLatin1(key)).toDouble(qQNaN()) > 0.0, key);
     }
 
     void unavailable()
@@ -442,6 +474,7 @@ private slots:
         QVERIFY(!report.contains(u"<script"_s));
         const auto meta = QJsonDocument::fromJson(readFile(dir, u"measurement.json"_s)).object();
         QCOMPARE(meta.value(u"tm30"_s).toObject().value(u"status"_s).toString(), u"no_signal"_s);
+        QCOMPARE(meta.value(u"metrics"_s).toObject().value(u"status"_s).toString(), u"no_signal"_s);
     }
 
     void noise()

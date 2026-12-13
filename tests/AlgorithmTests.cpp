@@ -7,6 +7,7 @@
 #include <CieXyz1931TwoDegData.hpp>
 #include <BlackBody.hpp>
 #include <Helpers.hpp>
+#include <Metrics.hpp>
 #include <Cri.hpp>
 #include <DataSeqIterp.hpp>
 #include <Ohno2013.hpp>
@@ -679,6 +680,8 @@ void AlgorithmTests::tm30Report()
     Cri::compute(cri, m_led1);
     COMPARE_NEAR(report.ra, cri.Ra, 1e-9);
     COMPARE_NEAR(report.r9, cri.R[8], 1e-9);
+    for (int i = 0; i < Tm30::CRI_SAMPLE_COUNT; ++i)
+        COMPARE_NEAR(report.criR[i], cri.R[i], 1e-9);
 
     const XYZ xyz = CieXyz1931TwoDegData::getXyzFromSpdLimited(m_led1);
     COMPARE_NEAR(report.x, xyz.X / (xyz.X + xyz.Y + xyz.Z), 1e-12);
@@ -744,6 +747,130 @@ void AlgorithmTests::tm30ReportStatus()
     QCOMPARE(report.status, status);
     QVERIFY(Tm30::reason(report.status) != nullptr);
     QCOMPARE(report.details.rf, 0.0);
+}
+
+void AlgorithmTests::criSampleColors()
+{
+    const auto &colors = Tm30::criSampleColors();
+    auto dominant = [&colors](int sample) {
+        const auto &rgb = colors[sample - 1];
+        return int(ranges::max_element(rgb) - rgb.begin());
+    };
+    QCOMPARE(dominant(9), 0);
+    QCOMPARE(dominant(11), 1);
+    QCOMPARE(dominant(12), 2);
+    QVERIFY(colors[0] != colors[1]);
+}
+
+// Fills the fields that SpectrometerWorker::processSpd computes and Metrics::report reads.
+static SpdData metricsMeasurement(const VisData &spd)
+{
+    SpdData measurement;
+    measurement.nativeSpd = nativeSpectrum(spd);
+    measurement.spd = measurement.nativeSpd;
+    measurement.minNm = 380.0;
+    measurement.maxNm = 780.0;
+    const XYZ xyz = CieXyz1931TwoDegData::getXyzFromSpdLimited(spd);
+    measurement.X = xyz.X;
+    measurement.Y = xyz.Y;
+    measurement.Z = xyz.Z;
+    measurement.sumXYZ = xyz.X + xyz.Y + xyz.Z;
+    measurement.x = xyz.X / measurement.sumXYZ;
+    measurement.y = xyz.Y / measurement.sumXYZ;
+    measurement.lux = 683.002 * xyz.Y;
+    tie(measurement.cct, measurement.duv) = Ohno2013::computeCCT(spd);
+    measurement.peakWavelength = ranges::max_element(measurement.spd, {}, &Entry::second)->first;
+    measurement.dominantWavelength = Helpers::dominantWavelength(xyz);
+    measurement.spRatio = 1.5;
+    measurement.melanopicLux = 400.0;
+    measurement.mder = 400.0 / measurement.lux;
+    measurement.eb = 0.25;
+    measurement.par = 2.0;
+    measurement.ppfd = 9.0;
+    return measurement;
+}
+
+void AlgorithmTests::metricsReport()
+{
+    auto measurement = metricsMeasurement(m_led1);
+    measurement.exposureStatus = u"NORMAL"_s;
+    measurement.deviceFrame = "frame";
+    auto report = Metrics::report(measurement);
+    QCOMPARE(report.status, Metrics::Status::Ok);
+    QVERIFY(Metrics::reason(report.status) == nullptr);
+    QCOMPARE(report.illuminance, measurement.lux);
+    QCOMPARE(report.cct, measurement.cct);
+    QCOMPARE(report.duv, measurement.duv);
+    QCOMPARE(report.dominantWavelength, measurement.dominantWavelength);
+    QVERIFY(report.dominantWavelength > 0.0);
+    QCOMPARE(report.melanopicEdi, 400.0);
+    QCOMPARE(report.blueLightEfficacy, 0.25 / measurement.lux);
+    const double denominator = measurement.X + 15.0 * measurement.Y + 3.0 * measurement.Z;
+    COMPARE_NEAR(report.u, 4.0 * measurement.X / denominator, 1e-12);
+    COMPARE_NEAR(report.v, 9.0 * measurement.Y / denominator, 1e-12);
+
+    const VisData flat(g_limitedVisSize, 0.5);
+    report = Metrics::report(metricsMeasurement(flat));
+    QCOMPARE(report.status, Metrics::Status::Ok);
+    COMPARE_NEAR(report.irradiance, 200.0, 1e-9);
+
+    VisData purple(g_limitedVisSize, 0.0);
+    purple[420 - 380] = 1.0;
+    purple[680 - 380] = 3.0;
+    report = Metrics::report(metricsMeasurement(purple));
+    QCOMPARE(report.status, Metrics::Status::Ok);
+    QCOMPARE(report.dominantWavelength, 0.0);
+    QCOMPARE(report.cct, 0.0);
+    QCOMPARE(report.duv, 0.0);
+
+    VisData green(g_limitedVisSize, 0.0);
+    green[530 - 380] = 1.0;
+    report = Metrics::report(metricsMeasurement(green));
+    COMPARE_NEAR(report.dominantWavelength, 530.0, 1.0);
+
+    const VisData warm = BlackBody::getViewLimited(800.0) | ranges::to<VisData>();
+    report = Metrics::report(metricsMeasurement(warm));
+    QCOMPARE(report.status, Metrics::Status::Ok);
+    QCOMPARE(report.cct, 0.0);
+}
+
+void AlgorithmTests::metricsStatus_data()
+{
+    QTest::addColumn<QString>("exposure");
+    QTest::addColumn<QByteArray>("frame");
+    QTest::addColumn<double>("scale");
+    QTest::addColumn<Metrics::Status>("status");
+
+    const double nan = numeric_limits<double>::quiet_NaN();
+    QTest::newRow("file") << QString() << QByteArray() << 1.0 << Metrics::Status::Ok;
+    QTest::newRow("zero") << u"NORMAL"_s << QByteArray("frame") << 0.0 << Metrics::Status::NoSignal;
+    QTest::newRow("negative") << u"NORMAL"_s << QByteArray("frame") << -1.0 << Metrics::Status::NoSignal;
+    QTest::newRow("too faint for a chromaticity") << u"NORMAL"_s << QByteArray("frame") << 1e-30 << Metrics::Status::NoSignal;
+    QTest::newRow("NaN") << u"NORMAL"_s << QByteArray("frame") << nan << Metrics::Status::NotFinite;
+    QTest::newRow("underexposed") << u"UNDER"_s << QByteArray("frame") << 1.0 << Metrics::Status::Underexposed;
+    QTest::newRow("saturated") << u"OVER"_s << QByteArray("frame") << 1.0 << Metrics::Status::Saturated;
+    QTest::newRow("unknown exposure") << u"unknown"_s << QByteArray("frame") << 1.0 << Metrics::Status::ExposureUnknown;
+    QTest::newRow("device frame without a status") << QString() << QByteArray("frame") << 1.0 << Metrics::Status::ExposureUnknown;
+}
+
+void AlgorithmTests::metricsStatus()
+{
+    QFETCH(QString, exposure);
+    QFETCH(QByteArray, frame);
+    QFETCH(double, scale);
+    QFETCH(Metrics::Status, status);
+
+    VisData spd = m_led1;
+    for (double &value : spd)
+        value *= scale;
+    auto measurement = metricsMeasurement(spd);
+    measurement.exposureStatus = exposure;
+    measurement.deviceFrame = frame;
+    const auto report = Metrics::report(measurement);
+    QCOMPARE(report.status, status);
+    QCOMPARE(Metrics::reason(report.status) == nullptr, status == Metrics::Status::Ok);
+    if (status != Metrics::Status::Ok)
+        QCOMPARE(report.illuminance, 0.0);
 }
 
 QTEST_APPLESS_MAIN(AlgorithmTests)

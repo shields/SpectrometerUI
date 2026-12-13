@@ -13,6 +13,10 @@ func number(_ value: Double, _ digits: Int) -> String {
     return (rounded == 0 ? 0 : rounded).formatted(.number.precision(.fractionLength(digits)).grouping(.never))
 }
 
+func significant(_ value: Double) -> String {
+    value.formatted(.number.precision(.significantDigits(1...4)).grouping(.never))
+}
+
 private let spacing = 12.0
 private let minimumFittedHeight = 480.0
 private let testColor = Color(.sRGB, red: 0.94, green: 0.31, blue: 0.27)
@@ -97,6 +101,37 @@ private struct SampleBars: View {
     }
 }
 
+private struct CriBars: View {
+    let result: Tm30Result
+    private let digitWidth = 6.5
+    private let labelHeight = 14.0
+
+    var body: some View {
+        let lowest = result.cri.map(\.r).min() ?? 0
+        let widest = result.cri.map { number($0.r, 0).count }.max() ?? 0
+        GeometryReader { geometry in
+            // Value labels wider than a bar's share of the chart would run together.
+            let labelled = geometry.size.width >= Double(result.cri.count) * (digitWidth * Double(widest) + 4)
+            let padding = labelled ? labelHeight : 0
+            Chart(result.cri) { sample in
+                BarMark(x: .value("Test color sample", String(sample.number)), y: .value("Ri", sample.r))
+                    .foregroundStyle(sample.color)
+                    .annotation(position: sample.r < 0 ? .bottom : .top, spacing: 2,
+                                overflowResolution: .init(x: .fit, y: .fit)) {
+                        if labelled {
+                            Text(number(sample.r, 0)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+            }
+            .chartYScale(domain: min(0, (lowest / 20).rounded(.down) * 20)...100,
+                         range: .plotDimension(startPadding: lowest < 0 ? padding : 0, endPadding: padding))
+            .chartYAxisLabel("Ri")
+            .accessibilityLabel("CIE special color rendering indices R1 to R14")
+            .accessibilityValue(result.cri.map { "R\($0.number) \(number($0.r, 0))" }.joined(separator: ", "))
+        }
+    }
+}
+
 private struct IrradianceChart: View {
     let samples: [Sample]
 
@@ -153,6 +188,7 @@ private struct ScalarStrip: View {
 }
 
 private struct UnavailableBanner: View {
+    let subject: String
     let reason: String
 
     var body: some View {
@@ -162,7 +198,7 @@ private struct UnavailableBanner: View {
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
-            .accessibilityLabel("TM-30 unavailable: \(reason)")
+            .accessibilityLabel("\(subject) unavailable: \(reason)")
     }
 }
 
@@ -199,8 +235,8 @@ struct ReportBody: View {
         switch tm30 {
         case .unavailable(let reason):
             VStack(spacing: spacing) {
-                UnavailableBanner(reason: reason)
-                Panel(title: "Spectral irradiance") { IrradianceChart(samples: samples) }
+                UnavailableBanner(subject: "TM-30", reason: reason)
+                irradiancePanel
             }
         case .available(let result):
             if size.width >= size.height * 1.15 {
@@ -210,7 +246,7 @@ struct ReportBody: View {
                     VStack(spacing: spacing) {
                         HStack(spacing: spacing) {
                             spectraPanel(result)
-                            irradiancePanel
+                            criPanel(result)
                         }
                         HStack(spacing: spacing) {
                             fidelityPanel(result)
@@ -229,7 +265,7 @@ struct ReportBody: View {
                             .frame(width: min(size.width * 0.5, size.height * 0.45))
                         VStack(spacing: spacing) {
                             spectraPanel(result)
-                            irradiancePanel
+                            criPanel(result)
                         }
                     }
                     .frame(height: min(size.width * 0.5, size.height * 0.45))
@@ -250,7 +286,8 @@ struct ReportBody: View {
         VStack(alignment: .leading, spacing: spacing) {
             switch tm30 {
             case .unavailable(let reason):
-                UnavailableBanner(reason: reason)
+                UnavailableBanner(subject: "TM-30", reason: reason)
+                irradiancePanel.frame(height: 220)
             case .available(let result):
                 ScalarStrip(result: result, columns: 3)
                 ColorVectorPanel(result: result).aspectRatio(0.92, contentMode: .fit)
@@ -260,10 +297,10 @@ struct ReportBody: View {
                     chromaPanel(result)
                     huePanel(result)
                     samplesPanel(result)
+                    criPanel(result)
                 }
                 .frame(height: 220)
             }
-            irradiancePanel.frame(height: 220)
         }
     }
 
@@ -272,7 +309,11 @@ struct ReportBody: View {
     }
 
     private func spectraPanel(_ result: Tm30Result) -> some View {
-        Panel(title: "Test and reference spectra") { SpectraChart(result: result) }
+        Panel(title: "Test and reference spectra at equal luminance") { SpectraChart(result: result) }
+    }
+
+    private func criPanel(_ result: Tm30Result) -> some View {
+        Panel(title: "CIE color rendering R1–R14 (Ra \(number(result.ra, 0)))") { CriBars(result: result) }
     }
 
     private func fidelityPanel(_ result: Tm30Result) -> some View {
@@ -299,12 +340,169 @@ struct ReportBody: View {
     }
 }
 
+private struct Metric: Identifiable {
+    let name: String
+    let value: String
+    let caption: String
+    var id: String { name }
+}
+
+private struct MetricGroup: Identifiable {
+    let title: String
+    let metrics: [Metric]
+    var id: String { title }
+}
+
+private struct MetricCell: View {
+    let metric: Metric
+    let prominent: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(metric.name).font(.caption).foregroundStyle(.secondary)
+            Text(metric.value)
+                .font((prominent ? Font.title : .title3).monospacedDigit().weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(metric.caption)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct MetricsBody: View {
+    let metrics: Metrics
+    let samples: [Sample]
+    let regular: Bool
+
+    var body: some View {
+        if regular {
+            GeometryReader { geometry in
+                // The metric grids do not shrink, so the height they need depends on the column count and text size.
+                ScrollView {
+                    fitted(wide: geometry.size.width >= 900)
+                        .frame(minHeight: max(geometry.size.height, minimumFittedHeight))
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: spacing) {
+                    summary(headlineColumns: 2, groupColumns: 1)
+                    irradiancePanel.frame(height: 260)
+                }
+            }
+        }
+    }
+
+    private func fitted(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            summary(headlineColumns: wide ? 4 : 2, groupColumns: wide ? 5 : 3)
+            irradiancePanel.frame(minHeight: 160)
+        }
+    }
+
+    @ViewBuilder private func summary(headlineColumns: Int, groupColumns: Int) -> some View {
+        switch metrics {
+        case .unavailable(let reason):
+            UnavailableBanner(subject: "Light metrics", reason: reason)
+        case .available(let result):
+            grid(columns: headlineColumns) {
+                ForEach(headline(result)) { MetricCell(metric: $0, prominent: true) }
+            }
+            grid(columns: groupColumns) {
+                ForEach(groups(result)) { group in
+                    Panel(title: group.title) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(group.metrics) { MetricCell(metric: $0, prominent: false) }
+                        }
+                        .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                }
+            }
+        }
+    }
+
+    private func grid(columns: Int, @ViewBuilder content: () -> some View) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: columns),
+                  alignment: .leading, spacing: spacing, content: content)
+    }
+
+    private var irradiancePanel: some View {
+        Panel(title: "Spectral irradiance") { IrradianceChart(samples: samples) }
+    }
+
+    private func headline(_ result: MetricsResult) -> [Metric] {
+        [
+            Metric(name: "Illuminance", value: significant(result.illuminance) + " lx",
+                   caption: "Light falling on a surface, weighted by the eye's daytime sensitivity"),
+            Metric(name: "CCT", value: result.cct.map { number($0, 0) + " K" } ?? "—",
+                   caption: result.cct == nil ? "Defined from 1000 to 25000 K within 0.05 of the blackbody colors"
+                       : "Temperature of the blackbody with the nearest color"),
+            Metric(name: "Duv", value: result.duv.map { number($0, 4) } ?? "—",
+                   caption: "Distance from the blackbody colors: positive is greener, negative pinker"),
+            Metric(name: "Melanopic EDI", value: significant(result.melanopicEdi) + " lx",
+                   caption: "Daylight illuminance with the same circadian (melanopsin) effect")
+        ]
+    }
+
+    private func groups(_ result: MetricsResult) -> [MetricGroup] {
+        [
+            MetricGroup(title: "Spectrum", metrics: [
+                Metric(name: "Irradiance", value: significant(result.irradiance) + " W/m²",
+                       caption: "Total power from \(number(result.minNm, 0)) to \(number(result.maxNm, 0)) nm"),
+                Metric(name: "Peak wavelength", value: number(result.peakWavelength, 0) + " nm",
+                       caption: "Where the spectral irradiance is highest"),
+                Metric(name: "Dominant wavelength", value: result.dominantWavelength.map { number($0, 0) + " nm" } ?? "—",
+                       caption: result.dominantWavelength == nil ? "None: the color is a purple"
+                           : "Single wavelength that matches the hue")
+            ]),
+            MetricGroup(title: "Chromaticity", metrics: [
+                Metric(name: "x, y", value: number(result.x, 4) + ", " + number(result.y, 4),
+                       caption: "CIE 1931"),
+                Metric(name: "u′, v′", value: number(result.u, 4) + ", " + number(result.v, 4),
+                       caption: "CIE 1976 UCS")
+            ]),
+            MetricGroup(title: "Vision and circadian", metrics: [
+                Metric(name: "S/P ratio", value: number(result.spRatio, 2),
+                       caption: "Night (rod) vision effect relative to day vision"),
+                Metric(name: "Melanopic DER", value: number(result.melanopicDer, 3),
+                       caption: "Circadian effect per lux relative to D65 daylight")
+            ]),
+            MetricGroup(title: "Blue-light hazard", metrics: [
+                Metric(name: "Weighted irradiance EB", value: significant(result.blueLightHazard) + " W/m²",
+                       caption: "Weighted for retinal blue-light hazard (IEC 62471)"),
+                Metric(name: "Efficacy KB,v", value: significant(result.blueLightEfficacy * 1000) + " mW/lm",
+                       caption: "Blue-light hazard per lumen of light")
+            ]),
+            MetricGroup(title: "Plant growth", metrics: [
+                Metric(name: "PPFD", value: significant(result.ppfd) + " µmol/m²/s",
+                       caption: "Photons from 400 to 700 nm per second"),
+                Metric(name: "PAR", value: significant(result.par) + " W/m²",
+                       caption: "Power from 400 to 700 nm")
+            ])
+        ]
+    }
+}
+
+enum ReportTab: String, CaseIterable, Identifiable {
+    case colorRendition = "Color Rendition"
+    case metrics = "Metrics"
+    var id: String { rawValue }
+}
+
 @MainActor struct ReportView: View {
     @State private var instrument = Instrument()
     @State private var exporting: Reading?
     @State private var chooseFolder = false
     @State private var saved: URL?
     @State private var saveError: String?
+    @SceneStorage("reportTab") private var tab = ReportTab.colorRendition
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -320,13 +518,25 @@ struct ReportBody: View {
                 Text(saveError).foregroundStyle(.red).textSelection(.enabled)
             }
             if let reading = instrument.reading {
-                Text(header(reading))
-                    .font(.headline)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                ReportBody(tm30: reading.tm30, samples: reading.samples, regular: regular)
-                    .transaction { $0.animation = nil }
+                if regular {
+                    HStack(spacing: spacing) {
+                        headerText(reading)
+                        Spacer()
+                        tabPicker
+                    }
+                } else {
+                    headerText(reading)
+                    tabPicker
+                }
+                Group {
+                    switch tab {
+                    case .colorRendition:
+                        ReportBody(tm30: reading.tm30, samples: reading.samples, regular: regular)
+                    case .metrics:
+                        MetricsBody(metrics: reading.metrics, samples: reading.samples, regular: regular)
+                    }
+                }
+                .transaction { $0.animation = nil }
             } else {
                 ContentUnavailableView("Waiting for a spectrum", systemImage: "waveform.path.ecg")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -430,6 +640,23 @@ struct ReportBody: View {
         }
     }
 
+    private var tabPicker: some View {
+        Picker("Report", selection: $tab) {
+            ForEach(ReportTab.allCases) { Text($0.rawValue).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private func headerText(_ reading: Reading) -> some View {
+        Text(header(reading))
+            .font(.headline)
+            .monospacedDigit()
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
     private func header(_ reading: Reading) -> String {
         "\(reading.device) · \(reading.samples.count) samples · \(reading.exposure.formatted()) ms · \(reading.exposureStatus)"
     }
@@ -450,13 +677,25 @@ func previewResult() -> Tm30Result {
         CesSample(number: index, rf: 60 + 35 * abs(sin(Double(index) / 9)),
                   color: Color(hue: Double(index) / 99, saturation: 0.5, brightness: 0.8))
     }
+    let cri = (1...14).map { index in
+        CriSample(number: index, r: index == 9 ? -12 : 70 + 25 * abs(cos(Double(index))),
+                  color: Color(hue: Double(index) / 14, saturation: 0.5, brightness: 0.8))
+    }
+    let planck = { (nm: Double) in 1 / (pow(nm, 5) * (exp(1.4388e7 / (nm * 4000)) - 1)) }
     let spectrum = (380...780).map { nm in
         let wavelength = Double(nm)
         return SpectrumPoint(wavelength: wavelength, test: 100 + 40 * sin(wavelength / 40),
-                             reference: 100 + 20 * (wavelength - 580) / 200)
+                             reference: 100 * planck(wavelength) / planck(560))
     }
-    return Tm30Result(cct: 4000, duv: 0.002, x: 0.38, y: 0.38, u: 0.22, v: 0.5, ra: 90, r9: 70, rf: 85, rg: 98,
-                      hues: hues, samples: samples, spectrum: spectrum)
+    return Tm30Result(cct: 4000, duv: 0.002, x: 0.38, y: 0.38, u: 0.22, v: 0.5, ra: 90, r9: -12, rf: 85, rg: 98,
+                      hues: hues, samples: samples, cri: cri, spectrum: spectrum)
+}
+
+func previewMetrics() -> MetricsResult {
+    MetricsResult(illuminance: 512.3, irradiance: 1.874, minNm: 340, maxNm: 1000, x: 0.3805, y: 0.3768,
+                  u: 0.2253, v: 0.5020, peakWavelength: 451, cct: 4000, duv: 0.0021, dominantWavelength: 582,
+                  spRatio: 1.52, melanopicEdi: 301.6, melanopicDer: 0.589, blueLightHazard: 0.1873,
+                  blueLightEfficacy: 0.000366, par: 1.523, ppfd: 7.12)
 }
 
 func previewSamples() -> [Sample] {
@@ -465,6 +704,12 @@ func previewSamples() -> [Sample] {
 
 #Preview("Regular") {
     ReportBody(tm30: .available(previewResult()), samples: previewSamples(), regular: true)
+        .padding()
+        .frame(width: 1300, height: 760)
+}
+
+#Preview("Metrics") {
+    MetricsBody(metrics: .available(previewMetrics()), samples: previewSamples(), regular: true)
         .padding()
         .frame(width: 1300, height: 760)
 }

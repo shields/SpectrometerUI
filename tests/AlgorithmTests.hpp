@@ -47,6 +47,13 @@ private slots:
     void tm30ReportStatus_data();
     void tm30ReportStatus();
 
+    void criSampleColors();
+
+    void metricsReport();
+
+    void metricsStatus_data();
+    void metricsStatus();
+
 private:
     VisData m_led1;
     VisData m_led9;

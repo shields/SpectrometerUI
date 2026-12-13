@@ -39,4 +39,7 @@ void compute(SpdData &spdData, const VisData &testSpd);
 Rgb binColor(int bin);
 const array<Rgb, SAMPLE_COUNT> &sampleColors();
 
+// The sRGB color of a surface with this reflectance, sampled at 1 nm from 380 to 780 nm, under D65.
+Rgb surfaceColor(const VisData &reflectance);
+
 }
