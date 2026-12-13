@@ -18,7 +18,7 @@ endif()
 
 if(APPLE)
     enable_language(Swift)
-    add_executable(SpectrometerUI MACOSX_BUNDLE apple/Instrument.swift apple/SpectrometerApp.swift)
+    add_executable(SpectrometerUI MACOSX_BUNDLE apple/Instrument.swift apple/ReportGraphics.swift apple/ReportView.swift apple/SpectrometerApp.swift)
     target_link_libraries(SpectrometerUI PRIVATE Y2Core)
     set_target_properties(SpectrometerUI PROPERTIES
         AUTOMOC OFF AUTORCC OFF

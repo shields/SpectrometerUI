@@ -1,9 +1,84 @@
 import Foundation
 import Observation
+import SwiftUI
 
 struct Sample {
     let wavelength: Double
     let irradiance: Double
+}
+
+struct Hue: Sendable, Identifiable {
+    let number: Int
+    let rf: Double
+    let rcs: Double
+    let rhs: Double
+    let reference: CGPoint
+    let test: CGPoint
+    let color: Color
+    var id: Int { number }
+}
+
+struct CesSample: Sendable, Identifiable {
+    let number: Int
+    let rf: Double
+    let color: Color
+    var id: Int { number }
+}
+
+struct SpectrumPoint: Sendable, Identifiable {
+    let wavelength: Double
+    let test: Double
+    let reference: Double
+    var id: Double { wavelength }
+}
+
+struct Tm30Result: Sendable {
+    let cct, duv, x, y, u, v, ra, r9, rf, rg: Double
+    let hues: [Hue]
+    let samples: [CesSample]
+    let spectrum: [SpectrumPoint]
+}
+
+enum Tm30: Sendable {
+    case available(Tm30Result)
+    case unavailable(String)
+
+    init(_ handle: OpaquePointer) {
+        let report = y2_reading_tm30(handle)
+        guard Int(report.status) == Int(Y2_TM30_OK),
+              let rfHj = report.rf_hj, let rcsHj = report.rcs_hj, let rhsHj = report.rhs_hj,
+              let reference = report.cvg_reference_xy, let test = report.cvg_test_xy,
+              let rfCes = report.rf_ces, let testSpd = report.test_spd,
+              let referenceSpd = report.reference_spd
+        else {
+            self = .unavailable(report.reason.map { String(cString: $0) } ?? "TM-30 is unavailable")
+            return
+        }
+        let hues = (0..<Int(Y2_TM30_BINS)).map { index in
+            Hue(number: index + 1, rf: rfHj[index], rcs: rcsHj[index], rhs: rhsHj[index],
+                reference: CGPoint(x: reference[2 * index], y: reference[2 * index + 1]),
+                test: CGPoint(x: test[2 * index], y: test[2 * index + 1]),
+                color: Color(y2_bin_color(Int32(index))))
+        }
+        let samples = (0..<Int(Y2_TM30_SAMPLES)).map { index in
+            CesSample(number: index + 1, rf: rfCes[index], color: Color(y2_sample_color(Int32(index))))
+        }
+        let spectrum = (0..<Int(Y2_TM30_POINTS)).map { index in
+            SpectrumPoint(wavelength: Double(Int(Y2_TM30_FIRST_NM) + index),
+                          test: testSpd[index], reference: referenceSpd[index])
+        }
+        self = .available(Tm30Result(
+            cct: report.cct, duv: report.duv, x: report.x, y: report.y, u: report.u, v: report.v,
+            ra: report.ra, r9: report.r9, rf: report.rf, rg: report.rg,
+            hues: hues, samples: samples, spectrum: spectrum))
+    }
+}
+
+private extension Color {
+    init(_ color: Y2Color) {
+        self.init(.sRGB, red: Double(color.red) / 255, green: Double(color.green) / 255,
+                  blue: Double(color.blue) / 255)
+    }
 }
 
 final class Reading {
@@ -12,6 +87,7 @@ final class Reading {
     let exposure: Double
     let exposureStatus: String
     let samples: [Sample]
+    let tm30: Tm30
 
     init(_ handle: OpaquePointer) {
         self.handle = handle
@@ -19,6 +95,7 @@ final class Reading {
         device = String(cString: info.device)
         exposure = info.exposure_ms
         exposureStatus = String(cString: info.exposure_status)
+        tm30 = Tm30(handle)
         samples = (0..<info.count).map { index in
             let point = y2_sample(handle, index)
             return Sample(wavelength: point.wavelength, irradiance: point.irradiance)

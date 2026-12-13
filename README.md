@@ -3,7 +3,7 @@ Spectrometer UI
 
 A small desktop application (C++23 and QML) providing a user interface for spectrometer measurements. The project can communicate with devices either via Qt's QSerialPort or directly through libusb. It computes TM-30 and CRI colour rendering metrics, among others.
 
-The native SwiftUI app for macOS displays a live Y2 spectrum and saves full-resolution captures with TM-30 reports. [Build and run on a Mac](#native-macos-app)
+The native SwiftUI app for macOS shows a live ANSI/IES TM-30 color rendition report for the Y2 and saves full-resolution captures with the same report. [Build and run on a Mac](#native-macos-app)
 
 The [experimental iPad port](ipad/README.md) adds direct USB support for the Torch Bearer Y2 and a shareable capture with a TM-30 report.
 
@@ -18,9 +18,9 @@ On a Mac with Xcode 27 and CMake 3.31 or newer, run these commands from the chec
 open build/macos/app/Release/SpectrometerUI.app
 ```
 
-Connect the Y2 to the Mac by USB. Choose **Refresh**, select its USB serial port, and click **Start live**. If you’re unsure which port is the Y2, compare the list before and after plugging it in. **Stop** ends acquisition and keeps the last spectrum available.
+Connect the Y2 to the Mac by USB. Choose **Refresh**, select its USB serial port, and click **Start live**. If you’re unsure which port is the Y2, compare the list before and after plugging it in. Each new reading updates the full TM-30 report: Rf, Rg, CCT, Duv, CRI Ra and R9, the color vector graphic, local fidelity, chroma shift and hue shift for the 16 hue bins, fidelity for each of the 99 color evaluation samples, the test and reference spectra, and the measured spectral irradiance. When a reading is underexposed, saturated, or doesn’t cover 380–780 nm, the report states the reason instead of showing values. **Stop** ends acquisition and keeps the last reading available.
 
-Choose **Save capture…** to freeze the displayed reading for export while live acquisition continues. Pick a destination folder. Inside `Captures/`, each measurement has its own folder with the full `spectrum.csv`, original `device-frame.bin`, exposure and timestamp in `measurement.json`, and a self-contained TM-30-18 `report.html`. **Show in Finder** selects the saved folder so you can share the whole capture.
+Choose **Save capture…** to freeze the displayed reading for export while live acquisition continues. Pick a destination folder. Inside `Captures/`, each measurement has its own folder with the full `spectrum.csv`, original `device-frame.bin`, exposure, timestamp and the main TM-30 values in `measurement.json`, and `report.html`, a self-contained copy of the TM-30 report shown on screen. **Show in Finder** selects the saved folder so you can share the whole capture.
 
 ## Requirements
 
