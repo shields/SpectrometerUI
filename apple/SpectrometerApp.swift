@@ -3,14 +3,6 @@ import SwiftUI
 import AppKit
 #endif
 
-@MainActor func stopAllSessions() async {
-    y2_stop_all()
-    let deadline = ContinuousClock.now + .seconds(16)
-    while y2_all_finished() == 0 && ContinuousClock.now < deadline {
-        try? await Task.sleep(for: .milliseconds(50))
-    }
-}
-
 #if os(macOS)
 @MainActor private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -33,9 +25,13 @@ import AppKit
     var body: some Scene {
         #if os(macOS)
         Window("Spectrometer", id: "spectrum") {
-            ReportView().frame(minWidth: 760, minHeight: 600)
+            ReportView().frame(minWidth: 960, minHeight: 660)
         }
-        .defaultSize(width: 1100, height: 800)
+        .defaultWindowPlacement { _, context in
+            let screen = context.defaultDisplay.visibleRect.size
+            return WindowPlacement(size: CGSize(width: max(960, min(screen.width * 0.9, 1680)),
+                                                height: max(660, min(screen.height * 0.9, 1050))))
+        }
         #else
         WindowGroup { ReportView() }
         #endif

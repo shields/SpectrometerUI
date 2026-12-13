@@ -133,44 +133,102 @@ private final class Connection {
     }
 }
 
+@MainActor func stopAllSessions() async {
+    y2_stop_all()
+    let deadline = ContinuousClock.now + .seconds(16)
+    while y2_all_finished() == 0 && ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+}
+
 @MainActor @Observable final class Instrument {
-    enum State: String {
-        case disconnected = "Disconnected"
-        case connecting = "Connecting"
-        case live = "Live"
-        case stopping = "Stopping"
+    enum State {
+        case disconnected
+        case connecting
+        case live
+        case stopping
     }
 
     private var connection: Connection?
+    private var failedPorts: [String]?
+    private var chosenPort: String?
     var state = State.disconnected
+    var paused = false
+    var inForeground = true
     var ports: [String] = []
-    var port = ""
+    var port = "" {
+        didSet { if port != oldValue { failedPorts = nil } }
+    }
     var reading: Reading?
     var error: String?
 
+    var canResume: Bool { paused || failedPorts != nil }
+
+    var needsPortChoice: Bool { ports.count > 1 || (chosenPort != nil && port.isEmpty && !ports.isEmpty) }
+
+    var status: String {
+        switch state {
+        case .connecting: return "Connecting"
+        case .live: return "Live"
+        case .stopping: return paused ? "Pausing" : "Stopping"
+        case .disconnected:
+            if paused { return "Paused" }
+            if failedPorts != nil { return "Stopped" }
+            #if os(macOS)
+            if let chosenPort, !ports.contains(chosenPort) { return "Waiting for \(chosenPort)" }
+            if ports.isEmpty { return "Looking for the Y2" }
+            if port.isEmpty { return "Choose the Y2's serial port" }
+            #endif
+            return "Waiting for the Y2"
+        }
+    }
+
     func refreshPorts() {
-        ports = String(cString: y2_serial_ports()).split(separator: "\n").map(String.init)
-        if port.isEmpty || !ports.contains(port) {
+        let found = String(cString: y2_serial_ports()).split(separator: "\n").map(String.init)
+        if found != ports { ports = found }
+        if let chosenPort {
+            port = ports.contains(chosenPort) ? chosenPort : ""
+        } else if port.isEmpty || !ports.contains(port) {
             port = ports.count == 1 ? ports[0] : ""
         }
     }
 
-    func start() {
-        guard connection == nil else { return }
+    func choose(_ selection: String) {
+        chosenPort = selection.isEmpty ? nil : selection
+        port = selection
+    }
+
+    func connectIfReady() {
+        guard connection == nil, inForeground else { return }
         #if os(macOS)
-        guard ports.contains(port) else {
-            error = "The selected serial port is not available. Choose Refresh."
-            return
-        }
+        refreshPorts()
         #endif
-        guard let session = Connection(port: port) else {
-            error = "Unable to start the Y2 session."
-            return
+        guard !paused else { return }
+        if let failedPorts {
+            guard failedPorts != ports else { return }
+            self.failedPorts = nil
         }
-        connection = session
-        reading = nil
+        #if os(macOS)
+        guard !port.isEmpty else { return }
+        #endif
+        start()
+    }
+
+    func setForeground(_ active: Bool) {
+        inForeground = active
+        if active { failedPorts = nil } else { stop() }
+    }
+
+    func pause() {
+        paused = true
+        stop()
+    }
+
+    func resume() {
+        paused = false
+        failedPorts = nil
         error = nil
-        state = .connecting
+        connectIfReady()
     }
 
     func stop() {
@@ -184,12 +242,39 @@ private final class Connection {
         let finished = y2_finished(connection.handle) != 0
         if let frame = y2_take_reading(connection.handle) {
             reading = Reading(frame)
+            error = nil
             if state != .stopping { state = .live }
         }
         if finished {
-            if let text = y2_error(connection.handle) { error = String(cString: text) }
+            if let text = y2_error(connection.handle) {
+                error = String(cString: text)
+                // A session stopped for the background reconnects in the foreground even if its stop failed.
+                if state != .stopping { recordFailure() }
+            }
             self.connection = nil
             state = .disconnected
         }
+    }
+
+    private func recordFailure() {
+        #if os(macOS)
+        // The list is not refreshed during a session, and only a change after the failure is a reason to retry.
+        let failed = port
+        refreshPorts()
+        failedPorts = port == failed ? ports : nil
+        #else
+        failedPorts = ports
+        #endif
+    }
+
+    private func start() {
+        guard connection == nil else { return }
+        guard let session = Connection(port: port) else {
+            error = "Unable to start the Y2 session."
+            failedPorts = ports
+            return
+        }
+        connection = session
+        state = .connecting
     }
 }
