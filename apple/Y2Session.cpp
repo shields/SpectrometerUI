@@ -193,7 +193,7 @@ Y2Tm30 y2_reading_tm30(const Y2Reading *reading)
 {
     const auto &report = *reading->report;
     if (report.status != Tm30::Status::Ok)
-        return {.status = int(report.status), .reason = Tm30::reason(report.status)};
+        return {.status = int(report.status), .reason = Tm30::reason(report.status, *reading->data)};
     const auto &d = report.details;
     return {
         .status = Y2_TM30_OK,
@@ -244,7 +244,7 @@ Y2Metrics y2_reading_metrics(const Y2Reading *reading)
 {
     const auto metrics = Metrics::report(*reading->data);
     if (metrics.status != Metrics::Status::Ok)
-        return {.status = int(metrics.status), .reason = Metrics::reason(metrics.status)};
+        return {.status = int(metrics.status), .reason = Metrics::reason(metrics.status, *reading->data)};
     return {
         .status = Y2_METRICS_OK,
         .reason = nullptr,

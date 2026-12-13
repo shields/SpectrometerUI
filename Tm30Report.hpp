@@ -36,7 +36,7 @@ struct Report
 };
 
 Report report(const SpdData &measurement);
-const char *reason(Status status);
+const char *reason(Status status, const SpdData &measurement);
 
 // The CIE 13.3 test color samples TCS01 to TCS14 under D65, in sRGB.
 const array<Rgb, CRI_SAMPLE_COUNT> &criSampleColors();

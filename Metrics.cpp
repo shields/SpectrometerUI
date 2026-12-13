@@ -6,7 +6,6 @@ namespace Metrics {
 
 namespace {
 
-constexpr double maximumDuv = 0.05;
 constexpr double minimumCct = 1000.0;
 constexpr double maximumCct = 25000.0;
 
@@ -60,7 +59,7 @@ Status evaluate(const SpdData &measurement, Report &report)
     report.y = measurement.y;
     report.u = 4.0 * X / denominator;
     report.v = 9.0 * Y / denominator;
-    if (abs(measurement.duv) <= maximumDuv && measurement.cct >= minimumCct && measurement.cct <= maximumCct)
+    if (measurement.cct >= minimumCct && measurement.cct <= maximumCct)
     {
         report.cct = measurement.cct;
         report.duv = measurement.duv;
@@ -107,8 +106,9 @@ Report report(const SpdData &measurement)
     return result;
 }
 
-const char *reason(Status status)
+const char *reason(Status status, const SpdData &measurement)
 {
+    const bool automatic = measurement.exposureMode == u"automatic"_s;
     switch (status)
     {
         case Status::Ok:
@@ -116,9 +116,13 @@ const char *reason(Status status)
         case Status::NoSignal:
             return "No visible light was measured.";
         case Status::Underexposed:
-            return "The reading is underexposed. Wait for automatic exposure to settle or add light.";
+            return automatic
+                ? "The reading is underexposed while automatic exposure adjusts. If readings stay underexposed, the light is too dim for the Y2."
+                : "The reading is underexposed, and the Y2 is set to manual exposure. Lengthen the exposure time or add light.";
         case Status::Saturated:
-            return "The reading is saturated. Reduce the light or the exposure time.";
+            return automatic
+                ? "The reading is saturated while automatic exposure adjusts. If readings stay saturated, the light is too bright for the Y2."
+                : "The reading is saturated, and the Y2 is set to manual exposure. Shorten the exposure time or reduce the light.";
         case Status::ExposureUnknown:
             return "The spectrometer did not confirm a good exposure for this reading.";
         case Status::NotFinite:

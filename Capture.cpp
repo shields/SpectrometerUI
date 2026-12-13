@@ -59,11 +59,6 @@ QString num(double value, int decimals)
     return text;
 }
 
-QString significant(double value)
-{
-    return abs(value) >= 1000.0 ? num(value, 0) : QString::number(value, 'g', 4);
-}
-
 QString hex(const Tm30::Rgb &color)
 {
     return QString::asprintf("#%02x%02x%02x", color[0], color[1], color[2]);
@@ -215,7 +210,7 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const Metri
     const auto &d = report.details;
     page += u"<h2>Color rendition</h2>"_s;
     if (report.status != Tm30::Status::Ok)
-        page += u"<p class='unavailable'>%1</p>"_s.arg(QString::fromUtf8(Tm30::reason(report.status)).toHtmlEscaped());
+        page += u"<p class='unavailable'>%1</p>"_s.arg(QString::fromUtf8(Tm30::reason(report.status, measurement)).toHtmlEscaped());
     else
     {
         page += u"<dl>"_s
@@ -240,40 +235,6 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const Metri
             svgBars(report.criR.data(), Tm30::CRI_SAMPLE_COUNT, criLow(report), 100, [](int i) { return hex(Tm30::criSampleColors()[i]); }, true,
                 u"Test color sample"_s, 0));
         page += u"</div>"_s;
-    }
-
-    page += u"<h2>Light metrics</h2>"_s;
-    if (metrics.status != Metrics::Status::Ok)
-        page += u"<p class='unavailable'>%1</p>"_s.arg(QString::fromUtf8(Metrics::reason(metrics.status)).toHtmlEscaped());
-    else
-    {
-        const QString none = u"—"_s;
-        page += u"<p>Calculated from the measured spectrum between %1 and %2 nm.</p><dl>"_s.arg(metrics.minNm).arg(metrics.maxNm)
-            + item(u"Illuminance (lx)"_s, significant(metrics.illuminance))
-            + item(u"Irradiance (W/m²)"_s, significant(metrics.irradiance))
-            + item(u"CCT (K)"_s, metrics.cct > 0 ? num(metrics.cct, 0) : none)
-            + item(u"Duv"_s, metrics.cct > 0 ? num(metrics.duv, 4) : none)
-            + item(u"x"_s, num(metrics.x, 4)) + item(u"y"_s, num(metrics.y, 4))
-            + item(u"u&prime;"_s, num(metrics.u, 4)) + item(u"v&prime;"_s, num(metrics.v, 4))
-            + item(u"Peak wavelength (nm)"_s, num(metrics.peakWavelength, 0))
-            + item(u"Dominant wavelength (nm)"_s, metrics.dominantWavelength > 0 ? num(metrics.dominantWavelength, 0) : none)
-            + item(u"S/P ratio"_s, num(metrics.spRatio, 2))
-            + item(u"Melanopic EDI (lx)"_s, significant(metrics.melanopicEdi))
-            + item(u"Melanopic DER"_s, num(metrics.melanopicDer, 3))
-            + item(u"Blue-light hazard E<sub>B</sub> (W/m²)"_s, significant(metrics.blueLightHazard))
-            + item(u"Blue-light hazard efficacy (mW/lm)"_s, significant(metrics.blueLightEfficacy * 1000.0))
-            + item(u"PAR, 400-700 nm (W/m²)"_s, significant(metrics.par))
-            + item(u"PPFD (µmol/(m²·s))"_s, significant(metrics.ppfd))
-            + u"</dl>"_s;
-    }
-
-    page += u"<h3>Spectral irradiance</h3><svg viewBox='0 0 600 150' width='600' role='img' aria-label='Full measured spectrum'>"
-            "<polyline points='%1' fill='none' stroke='#17669d' stroke-width='1.5'/></svg>"
-            "<p>%2–%3 nm · %4 samples · peak %5 W m⁻² nm⁻¹</p>"_s
-        .arg(points).arg(spd.first().first).arg(spd.last().first).arg(spd.size()).arg(peak);
-
-    if (report.status == Tm30::Status::Ok)
-    {
         page += u"<details open><summary>Values by hue bin</summary><table><tr><th>Bin</th><th>Rf,hj</th><th>Rcs,hj (%)</th><th>Rhs,hj</th></tr>"_s;
         for (int j = 0; j < Tm30::BIN_COUNT; ++j)
             page += u"<tr><td>%1</td><td>%2</td><td>%3</td><td>%4</td></tr>"_s
@@ -286,6 +247,37 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const Metri
             page += u"<td>%1</td>"_s.arg(num(value, 1));
         page += u"</tr></table></details>"_s;
     }
+
+    page += u"<h2>Light metrics</h2>"_s;
+    if (metrics.status != Metrics::Status::Ok)
+        page += u"<p class='unavailable'>%1</p>"_s.arg(QString::fromUtf8(Metrics::reason(metrics.status, measurement)).toHtmlEscaped());
+    else
+    {
+        const QString none = u"—"_s;
+        page += u"<p>Calculated from the measured spectrum between %1 and %2 nm.</p><dl>"_s.arg(metrics.minNm).arg(metrics.maxNm)
+            + item(u"Illuminance (lx)"_s, num(metrics.illuminance, 1))
+            + item(u"Melanopic EDI (lx)"_s, num(metrics.melanopicEdi, 1))
+            + item(u"Irradiance (W/m²)"_s, num(metrics.irradiance, 3))
+            + item(u"PPFD (µmol/(m²·s))"_s, num(metrics.ppfd, 2))
+            + item(u"PAR, 400-700 nm (W/m²)"_s, num(metrics.par, 3))
+            + item(u"CCT (K)"_s, metrics.cct > 0 ? num(metrics.cct, 0) + (abs(metrics.duv) > 0.05 ? u" (nominal)"_s : QString()) : none)
+            + item(u"Duv"_s, metrics.cct > 0 ? num(metrics.duv, 4) : none)
+            + item(u"x"_s, num(metrics.x, 4)) + item(u"y"_s, num(metrics.y, 4))
+            + item(u"u&prime;"_s, num(metrics.u, 4)) + item(u"v&prime;"_s, num(metrics.v, 4))
+            + item(u"Dominant wavelength (nm)"_s, metrics.dominantWavelength > 0 ? num(metrics.dominantWavelength, 0) : none)
+            + item(u"Peak wavelength (nm)"_s, num(metrics.peakWavelength, 0))
+            + item(u"S/P ratio"_s, num(metrics.spRatio, 2))
+            + item(u"Melanopic DER"_s, num(metrics.melanopicDer, 3))
+            + item(u"Blue-light hazard E<sub>B</sub> (W/m²)"_s, num(metrics.blueLightHazard, 4))
+            + item(u"Blue-light hazard efficacy K<sub>B,v</sub> (mW/lm)"_s, num(metrics.blueLightEfficacy * 1000.0, 3))
+            + u"</dl>"_s;
+    }
+
+    page += u"<h3>Spectral irradiance</h3><svg viewBox='0 0 600 150' width='600' role='img' aria-label='Full measured spectrum'>"
+            "<polyline points='%1' fill='none' stroke='#17669d' stroke-width='1.5'/></svg>"
+            "<p>%2–%3 nm · %4 samples · peak %5 W m⁻² nm⁻¹</p>"_s
+        .arg(points).arg(spd.first().first).arg(spd.last().first).arg(spd.size()).arg(peak);
+
     page += u"<footer>Color rendition is calculated with the ANSI/IES TM-30-18 method and CIE 13.3. Colors are for orientation only.</footer></body></html>"_s;
     return page;
 }

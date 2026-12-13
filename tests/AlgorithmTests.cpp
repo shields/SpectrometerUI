@@ -666,7 +666,7 @@ void AlgorithmTests::tm30Report()
     measurement.exposureStatus = u"NORMAL"_s;
     const auto report = Tm30::report(measurement);
     QCOMPARE(report.status, Tm30::Status::Ok);
-    QVERIFY(Tm30::reason(report.status) == nullptr);
+    QVERIFY(Tm30::reason(report.status, measurement) == nullptr);
 
     const auto [cct, duv] = Ohno2013::computeCCT(m_led1);
     COMPARE_NEAR(report.cct, cct, 1e-9);
@@ -745,7 +745,7 @@ void AlgorithmTests::tm30ReportStatus()
     measurement.deviceFrame = frame;
     const auto report = Tm30::report(measurement);
     QCOMPARE(report.status, status);
-    QVERIFY(Tm30::reason(report.status) != nullptr);
+    QVERIFY(Tm30::reason(report.status, measurement) != nullptr);
     QCOMPARE(report.details.rf, 0.0);
 }
 
@@ -797,7 +797,7 @@ void AlgorithmTests::metricsReport()
     measurement.deviceFrame = "frame";
     auto report = Metrics::report(measurement);
     QCOMPARE(report.status, Metrics::Status::Ok);
-    QVERIFY(Metrics::reason(report.status) == nullptr);
+    QVERIFY(Metrics::reason(report.status, measurement) == nullptr);
     QCOMPARE(report.illuminance, measurement.lux);
     QCOMPARE(report.cct, measurement.cct);
     QCOMPARE(report.duv, measurement.duv);
@@ -820,8 +820,14 @@ void AlgorithmTests::metricsReport()
     report = Metrics::report(metricsMeasurement(purple));
     QCOMPARE(report.status, Metrics::Status::Ok);
     QCOMPARE(report.dominantWavelength, 0.0);
-    QCOMPARE(report.cct, 0.0);
-    QCOMPARE(report.duv, 0.0);
+
+    VisData tinted = BlackBody::getViewLimited(3000.0) | ranges::to<VisData>();
+    tinted[530 - 380] += 40.0 * ranges::max(tinted);
+    const auto far = metricsMeasurement(tinted);
+    report = Metrics::report(far);
+    QVERIFY2(far.duv > 0.05 && far.cct > 1000.0 && far.cct < 25000.0, qPrintable(u"%1 K, Duv %2"_s.arg(far.cct).arg(far.duv)));
+    QCOMPARE(report.cct, far.cct);
+    QCOMPARE(report.duv, far.duv);
 
     VisData green(g_limitedVisSize, 0.0);
     green[530 - 380] = 1.0;
@@ -832,6 +838,18 @@ void AlgorithmTests::metricsReport()
     report = Metrics::report(metricsMeasurement(warm));
     QCOMPARE(report.status, Metrics::Status::Ok);
     QCOMPARE(report.cct, 0.0);
+}
+
+void AlgorithmTests::exposureReasons()
+{
+    SpdData measurement;
+    measurement.exposureMode = u"automatic"_s;
+    for (const auto status : {Metrics::Status::Underexposed, Metrics::Status::Saturated})
+        QVERIFY(QString::fromUtf8(Metrics::reason(status, measurement)).contains(u"while automatic exposure adjusts"_s));
+    QVERIFY(QString::fromUtf8(Tm30::reason(Tm30::Status::Saturated, measurement)).contains(u"while automatic exposure adjusts"_s));
+    measurement.exposureMode = u"manual"_s;
+    for (const auto status : {Metrics::Status::Underexposed, Metrics::Status::Saturated})
+        QVERIFY(QString::fromUtf8(Metrics::reason(status, measurement)).contains(u"manual exposure"_s));
 }
 
 void AlgorithmTests::metricsStatus_data()
@@ -868,7 +886,7 @@ void AlgorithmTests::metricsStatus()
     measurement.deviceFrame = frame;
     const auto report = Metrics::report(measurement);
     QCOMPARE(report.status, status);
-    QCOMPARE(Metrics::reason(report.status) == nullptr, status == Metrics::Status::Ok);
+    QCOMPARE(Metrics::reason(report.status, measurement) == nullptr, status == Metrics::Status::Ok);
     if (status != Metrics::Status::Ok)
         QCOMPARE(report.illuminance, 0.0);
 }

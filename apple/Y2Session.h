@@ -49,8 +49,8 @@ typedef struct {
 /* When status is Y2_METRICS_OK, reason is NULL and every value is finite; otherwise reason says why
    the metrics are unavailable and every value is 0. Illuminance and melanopic_edi are in lux,
    irradiance (over min_nm to max_nm), blue_light_hazard and par in W/m², blue_light_efficacy in
-   W/lm and ppfd in µmol/(m²·s). cct and duv are 0 when the light is more than 0.05 from the
-   Planckian locus or its CCT is outside 1000 to 25000 K; dominant_nm is 0 for a purple. */
+   W/lm and ppfd in µmol/(m²·s). cct and duv are 0 when the CCT is outside 1000 to 25000 K, and
+   the CCT is only nominal beyond a duv of 0.05; dominant_nm is 0 for a purple. */
 typedef struct {
     int status;
     const char *reason;

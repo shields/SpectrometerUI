@@ -468,7 +468,7 @@ private slots:
         const auto capture = Capture::save(measurement, output.path());
         const QDir dir(output.filePath(u"Captures/"_s + capture));
         const auto report = QString::fromUtf8(readFile(dir, u"report.html"_s));
-        QVERIFY(report.contains(QString::fromUtf8(Tm30::reason(Tm30::Status::NoSignal)).toHtmlEscaped()));
+        QVERIFY(report.contains(QString::fromUtf8(Tm30::reason(Tm30::Status::NoSignal, measurement)).toHtmlEscaped()));
         QVERIFY(report.contains(u"Y2 &lt;test&gt;"_s));
         QVERIFY(!report.contains(u"<figure"_s));
         QVERIFY(!report.contains(u"<script"_s));

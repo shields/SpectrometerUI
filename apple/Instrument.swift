@@ -30,6 +30,13 @@ struct CriSample: Sendable, Identifiable {
     let r: Double
     let color: Color
     var id: Int { number }
+
+    static let names = [
+        "light greyish red", "dark greyish yellow", "strong yellow green", "moderate yellowish green",
+        "light bluish green", "light blue", "light violet", "light reddish purple", "strong red",
+        "strong yellow", "strong green", "strong blue", "light yellowish pink (skin)", "moderate olive green (leaf)"
+    ]
+    var name: String { Self.names[number - 1] }
 }
 
 struct SpectrumPoint: Sendable, Identifiable {

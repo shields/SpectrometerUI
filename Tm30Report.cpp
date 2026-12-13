@@ -106,7 +106,7 @@ Report report(const SpdData &measurement)
     return result;
 }
 
-const char *reason(Status status)
+const char *reason(Status status, const SpdData &measurement)
 {
     switch (status)
     {
@@ -117,11 +117,11 @@ const char *reason(Status status)
         case Status::NoSignal:
             return "No visible light was measured.";
         case Status::Underexposed:
-            return Metrics::reason(Metrics::Status::Underexposed);
+            return Metrics::reason(Metrics::Status::Underexposed, measurement);
         case Status::Saturated:
-            return Metrics::reason(Metrics::Status::Saturated);
+            return Metrics::reason(Metrics::Status::Saturated, measurement);
         case Status::ExposureUnknown:
-            return Metrics::reason(Metrics::Status::ExposureUnknown);
+            return Metrics::reason(Metrics::Status::ExposureUnknown, measurement);
         case Status::CctOutOfRange:
             return "The TM-30 report covers sources with a CCT from 1667 K to 25000 K.";
         case Status::NotFinite:

@@ -13,10 +13,6 @@ func number(_ value: Double, _ digits: Int) -> String {
     return (rounded == 0 ? 0 : rounded).formatted(.number.precision(.fractionLength(digits)).grouping(.never))
 }
 
-func significant(_ value: Double) -> String {
-    value.formatted(.number.precision(.significantDigits(1...4)).grouping(.never))
-}
-
 private let spacing = 12.0
 private let minimumFittedHeight = 480.0
 private let testColor = Color(.sRGB, red: 0.94, green: 0.31, blue: 0.27)
@@ -35,6 +31,74 @@ private struct Panel<Content: View>: View {
     }
 }
 
+struct Callout: View {
+    let title: String
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.caption.bold())
+            ForEach(lines, id: \.self) { Text($0).font(.caption.monospacedDigit()) }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 5)
+        .background(.background, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.4)))
+        .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
+        .fixedSize()
+    }
+}
+
+private struct ChartSelection<Value: Equatable>: ViewModifier {
+    @Binding var selection: Value?
+    let resolve: (ChartProxy, CGFloat) -> Value?
+    @State private var hovering = false
+    @State private var tappedX: CGFloat?
+    // A finger rarely lands on the same point twice, and a chart can hold several values per point.
+    private let sameTapDistance = 12.0
+
+    func body(content: Content) -> some View {
+        content.chartOverlay { proxy in
+            GeometryReader { geometry in
+                let plot = proxy.plotFrame.map { geometry[$0] } ?? .zero
+                let value = { (location: CGPoint) in
+                    plot.contains(location) ? resolve(proxy, location.x - plot.minX) : nil
+                }
+                Rectangle()
+                    .fill(.clear)
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        if case .active(let location) = phase {
+                            hovering = true
+                            selection = value(location)
+                        } else {
+                            hovering = false
+                            selection = nil
+                        }
+                    }
+                    .onTapGesture { location in
+                        let tapped = value(location)
+                        let repeated = tapped == selection
+                            || tappedX.map { abs($0 - location.x) <= sameTapDistance } == true
+                        // A touch screen has no hover to end the selection, so a repeated tap ends it there.
+                        selection = selection != nil && repeated && !hovering ? nil : tapped
+                        tappedX = selection == nil ? nil : location.x
+                    }
+            }
+        }
+    }
+}
+
+extension View {
+    func chartSelection<Value: Equatable>(_ selection: Binding<Value?>,
+                                          _ resolve: @escaping (ChartProxy, CGFloat) -> Value?) -> some View {
+        modifier(ChartSelection(selection: selection, resolve: resolve))
+    }
+}
+
+// A callout that reaches past the plot area runs into the axis label, which is drawn over it.
+@MainActor private var calloutFit: AnnotationOverflowResolution { .init(x: .fit(to: .plot), y: .fit(to: .plot)) }
+
 private struct HueBars: View {
     let hues: [Hue]
     let value: KeyPath<Hue, Double>
@@ -42,16 +106,30 @@ private struct HueBars: View {
     let domain: ClosedRange<Double>
     let digits: Int
     let unit: String
+    @State private var selected: Int?
 
     var body: some View {
-        Chart(hues) { hue in
-            // Charts draws a bar past the plot area when its value is outside the scale's domain.
-            BarMark(x: .value("Hue bin", String(hue.number)),
-                    y: .value(name, min(max(hue[keyPath: value], domain.lowerBound), domain.upperBound)))
-                .foregroundStyle(hue.color)
+        Chart {
+            ForEach(hues) { hue in
+                // Charts draws a bar past the plot area when its value is outside the scale's domain.
+                BarMark(x: .value("Hue bin", String(hue.number)),
+                        y: .value(name, min(max(hue[keyPath: value], domain.lowerBound), domain.upperBound)))
+                    .foregroundStyle(hue.color)
+                    .opacity(selected == nil || selected == hue.number ? 1 : 0.4)
+            }
+            if let hue = hues.first(where: { $0.number == selected }) {
+                RuleMark(x: .value("Hue bin", String(hue.number)))
+                    .foregroundStyle(.clear)
+                    .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
+                        Callout(title: "Hue bin \(hue.number)",
+                                lines: ["Rf,hj \(number(hue.rf, 1))", "Rcs,hj \(number(hue.rcs, 1)) %",
+                                        "Rhs,hj \(number(hue.rhs, 3))"])
+                    }
+            }
         }
         .chartYScale(domain: domain)
         .chartYAxisLabel(name)
+        .chartSelection($selected) { proxy, x in proxy.value(atX: x, as: String.self).flatMap { Int($0) } }
         .accessibilityLabel(name)
         .accessibilityValue(hues.map { "Bin \($0.number) \(number($0[keyPath: value], digits))\(unit)" }
             .joined(separator: ", "))
@@ -60,6 +138,7 @@ private struct HueBars: View {
 
 private struct SpectraChart: View {
     let result: Tm30Result
+    @State private var selected: Int?
 
     var body: some View {
         Chart {
@@ -74,74 +153,147 @@ private struct SpectraChart: View {
                     .foregroundStyle(by: .value("Series", "Reference"))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
             }
+            if let index = selected.map({ $0 - Int(Y2_TM30_FIRST_NM) }), result.spectrum.indices.contains(index) {
+                let point = result.spectrum[index]
+                RuleMark(x: .value("Wavelength", point.wavelength))
+                    .foregroundStyle(.secondary.opacity(0.5))
+                    .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
+                        Callout(title: "\(number(point.wavelength, 0)) nm",
+                                lines: ["Test \(number(point.test, 1))", "Reference \(number(point.reference, 1))"])
+                    }
+                PointMark(x: .value("Wavelength", point.wavelength), y: .value("Relative power", point.test))
+                    .foregroundStyle(testColor)
+                    .symbolSize(30)
+                PointMark(x: .value("Wavelength", point.wavelength), y: .value("Relative power", point.reference))
+                    .foregroundStyle(Color.primary)
+                    .symbolSize(30)
+            }
         }
         .chartForegroundStyleScale(["Test": testColor, "Reference": Color.primary])
         .chartXScale(domain: 380...780)
         .chartXAxisLabel("Wavelength (nm)")
         .chartYAxisLabel("Relative power")
         .chartLegend(position: .top, alignment: .trailing)
+        .chartSelection($selected) { proxy, x in proxy.value(atX: x, as: Double.self).map { Int($0.rounded()) } }
         .accessibilityLabel("Test and reference spectra from 380 to 780 nanometres at equal luminance")
     }
 }
 
 private struct SampleBars: View {
     let result: Tm30Result
+    @State private var selected: Int?
 
     var body: some View {
-        Chart(result.samples) { sample in
-            BarMark(x: .value("CES", sample.number), y: .value("Rf,CES", sample.rf), width: .automatic)
-                .foregroundStyle(sample.color)
+        Chart {
+            ForEach(result.samples) { sample in
+                BarMark(x: .value("CES", sample.number), y: .value("Rf,CES", sample.rf), width: .automatic)
+                    .foregroundStyle(sample.color)
+                    .opacity(selected == nil || selected == sample.number ? 1 : 0.4)
+            }
+            if let sample = result.samples.first(where: { $0.number == selected }) {
+                RuleMark(x: .value("CES", sample.number))
+                    .foregroundStyle(.clear)
+                    .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
+                        Callout(title: "CES \(sample.number)", lines: ["Rf,CES \(number(sample.rf, 1))"])
+                    }
+            }
         }
         .chartYScale(domain: 0...100)
         .chartXScale(domain: 0...100)
         .chartXAxis { AxisMarks(values: [1, 25, 50, 75, 99]) }
         .chartXAxisLabel("CES 1–99")
         .chartYAxisLabel("Rf,CES")
+        .chartSelection($selected) { proxy, x in
+            proxy.value(atX: x, as: Double.self).map { Int($0.rounded()) }.flatMap { (1...99).contains($0) ? $0 : nil }
+        }
         .accessibilityLabel("Fidelity of each of the 99 color evaluation samples")
     }
 }
 
 private struct CriBars: View {
     let result: Tm30Result
-    private let digitWidth = 6.5
-    private let labelHeight = 14.0
+    @State private var selected: Int?
+
+    // Narrower than this, a three-character value such as -12 runs into its neighbours.
+    private let minimumLabelledWidth = 20.0
+    private let axisWidth = 32.0
 
     var body: some View {
-        let lowest = result.cri.map(\.r).min() ?? 0
-        let widest = result.cri.map { number($0.r, 0).count }.max() ?? 0
         GeometryReader { geometry in
-            // Value labels wider than a bar's share of the chart would run together.
-            let labelled = geometry.size.width >= Double(result.cri.count) * (digitWidth * Double(widest) + 4)
-            let padding = labelled ? labelHeight : 0
-            Chart(result.cri) { sample in
+            chart(labelled: (geometry.size.width - axisWidth) / Double(result.cri.count) >= minimumLabelledWidth)
+        }
+    }
+
+    private func chart(labelled: Bool) -> some View {
+        let lowest = result.cri.map(\.r).min() ?? 0
+        return Chart {
+            ForEach(result.cri) { sample in
                 BarMark(x: .value("Test color sample", String(sample.number)), y: .value("Ri", sample.r))
                     .foregroundStyle(sample.color)
-                    .annotation(position: sample.r < 0 ? .bottom : .top, spacing: 2,
-                                overflowResolution: .init(x: .fit, y: .fit)) {
-                        if labelled {
-                            Text(number(sample.r, 0)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
-                        }
+                    .opacity(selected == nil || selected == sample.number ? 1 : 0.4)
+            }
+            if let sample = result.cri.first(where: { $0.number == selected }) {
+                RuleMark(x: .value("Test color sample", String(sample.number)))
+                    .foregroundStyle(.clear)
+                    .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
+                        Callout(title: "R\(sample.number) \(number(sample.r, 1))", lines: [sample.name])
                     }
             }
-            .chartYScale(domain: min(0, (lowest / 20).rounded(.down) * 20)...100,
-                         range: .plotDimension(startPadding: lowest < 0 ? padding : 0, endPadding: padding))
-            .chartYAxisLabel("Ri")
-            .accessibilityLabel("CIE special color rendering indices R1 to R14")
-            .accessibilityValue(result.cri.map { "R\($0.number) \(number($0.r, 0))" }.joined(separator: ", "))
         }
+        .chartYScale(domain: min(0, (lowest / 20).rounded(.down) * 20)...100)
+        .chartXAxis {
+            AxisMarks { value in
+                AxisValueLabel(collisionResolution: .disabled) {
+                    if let sample = value.as(String.self).flatMap(Int.init).map({ result.cri[$0 - 1] }) {
+                        VStack(spacing: 0) {
+                            Text(String(sample.number)).foregroundStyle(.secondary)
+                            if labelled {
+                                Text(number(sample.r, 0)).fontWeight(.semibold).foregroundStyle(.primary)
+                            }
+                        }
+                        .font(.caption2.monospacedDigit())
+                        .fixedSize()
+                    }
+                }
+            }
+        }
+        .chartYAxisLabel("Ri")
+        .chartSelection($selected) { proxy, x in proxy.value(atX: x, as: String.self).flatMap { Int($0) } }
+        .accessibilityLabel("CIE special color rendering indices R1 to R14")
+        .accessibilityValue(result.cri.map { "R\($0.number) \(number($0.r, 0))" }.joined(separator: ", "))
     }
 }
 
 private struct IrradianceChart: View {
     let samples: [Sample]
+    @State private var selected: Double?
 
     var body: some View {
-        Chart(samples, id: \.wavelength) { sample in
-            LineMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
+        let peak = samples.map(\.irradiance).max() ?? 0
+        let digits = peak > 0 ? max(0, 3 - Int(log10(peak).rounded(.down))) : 3
+        Chart {
+            ForEach(samples, id: \.wavelength) { sample in
+                LineMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
+            }
+            if let sample = samples.first(where: { $0.wavelength == selected }) {
+                RuleMark(x: .value("Wavelength", sample.wavelength))
+                    .foregroundStyle(.secondary.opacity(0.5))
+                    .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
+                        Callout(title: "\(number(sample.wavelength, 0)) nm",
+                                lines: ["\(number(sample.irradiance, digits)) W m⁻² nm⁻¹"])
+                    }
+                PointMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
+                    .symbolSize(30)
+            }
         }
         .chartXScale(domain: (samples.first?.wavelength ?? 0)...(samples.last?.wavelength ?? 1))
         .chartXAxisLabel("Wavelength (nm)")
         .chartYAxisLabel("W m⁻² nm⁻¹")
+        .chartSelection($selected) { proxy, x in
+            proxy.value(atX: x, as: Double.self).flatMap { wavelength in
+                samples.min(by: { abs($0.wavelength - wavelength) < abs($1.wavelength - wavelength) })?.wavelength
+            }
+        }
         .accessibilityLabel("Live spectral irradiance")
     }
 }
@@ -347,30 +499,25 @@ private struct Metric: Identifiable {
     var id: String { name }
 }
 
-private struct MetricGroup: Identifiable {
-    let title: String
-    let metrics: [Metric]
-    var id: String { title }
-}
-
-private struct MetricCell: View {
+private struct MetricTile: View {
     let metric: Metric
-    let prominent: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(metric.name).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(metric.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Text(metric.value)
-                .font((prominent ? Font.title : .title3).monospacedDigit().weight(.semibold))
+                .font(.title2.monospacedDigit().weight(.semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
             Text(metric.caption)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: true)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .combine)
     }
 }
@@ -383,109 +530,78 @@ struct MetricsBody: View {
     var body: some View {
         if regular {
             GeometryReader { geometry in
-                // The metric grids do not shrink, so the height they need depends on the column count and text size.
+                // The tiles do not shrink, so the height they need depends on the column count and text size.
                 ScrollView {
-                    fitted(wide: geometry.size.width >= 900)
+                    content(columns: geometry.size.width >= 900 ? 5 : 3, chartHeight: nil)
                         .frame(minHeight: max(geometry.size.height, minimumFittedHeight))
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
         } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: spacing) {
-                    summary(headlineColumns: 2, groupColumns: 1)
-                    irradiancePanel.frame(height: 260)
-                }
-            }
+            ScrollView { content(columns: 2, chartHeight: 260) }
         }
     }
 
-    private func fitted(wide: Bool) -> some View {
+    private func content(columns: Int, chartHeight: Double?) -> some View {
         VStack(alignment: .leading, spacing: spacing) {
-            summary(headlineColumns: wide ? 4 : 2, groupColumns: wide ? 5 : 3)
-            irradiancePanel.frame(minHeight: 160)
-        }
-    }
-
-    @ViewBuilder private func summary(headlineColumns: Int, groupColumns: Int) -> some View {
-        switch metrics {
-        case .unavailable(let reason):
-            UnavailableBanner(subject: "Light metrics", reason: reason)
-        case .available(let result):
-            grid(columns: headlineColumns) {
-                ForEach(headline(result)) { MetricCell(metric: $0, prominent: true) }
-            }
-            grid(columns: groupColumns) {
-                ForEach(groups(result)) { group in
-                    Panel(title: group.title) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(group.metrics) { MetricCell(metric: $0, prominent: false) }
+            switch metrics {
+            case .unavailable(let reason):
+                UnavailableBanner(subject: "Light metrics", reason: reason)
+            case .available(let result):
+                let all = tiles(result)
+                // A tile is as tall as its text, which a scaled-down value or a one-line caption makes
+                // shorter, so each row stretches its tiles to one height.
+                Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
+                    ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
+                        GridRow {
+                            ForEach(all[start..<min(start + columns, all.count)]) { MetricTile(metric: $0) }
                         }
-                        .frame(maxHeight: .infinity, alignment: .top)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
+            Panel(title: "Spectral irradiance") { IrradianceChart(samples: samples) }
+                .frame(minHeight: chartHeight ?? 200, maxHeight: chartHeight ?? .infinity)
         }
     }
 
-    private func grid(columns: Int, @ViewBuilder content: () -> some View) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: columns),
-                  alignment: .leading, spacing: spacing, content: content)
-    }
-
-    private var irradiancePanel: some View {
-        Panel(title: "Spectral irradiance") { IrradianceChart(samples: samples) }
-    }
-
-    private func headline(_ result: MetricsResult) -> [Metric] {
-        [
-            Metric(name: "Illuminance", value: significant(result.illuminance) + " lx",
-                   caption: "Light falling on a surface, weighted by the eye's daytime sensitivity"),
+    // In five columns each row is one theme: light levels, color, then spectral effects.
+    private func tiles(_ result: MetricsResult) -> [Metric] {
+        let nominal = result.duv.map { abs($0) > 0.05 } ?? false
+        return [
+            Metric(name: "Illuminance", value: number(result.illuminance, 1) + " lx",
+                   caption: "Light on a surface as the eye sees it"),
+            Metric(name: "Melanopic EDI", value: number(result.melanopicEdi, 1) + " lx",
+                   caption: "Daylight lux with the same circadian effect"),
+            Metric(name: "Irradiance", value: number(result.irradiance, 3) + " W/m²",
+                   caption: "Total power from \(number(result.minNm, 0)) to \(number(result.maxNm, 0)) nm"),
+            Metric(name: "PPFD", value: number(result.ppfd, 2) + " µmol/m²/s",
+                   caption: "Photons from 400 to 700 nm, for plant growth"),
+            Metric(name: "PAR", value: number(result.par, 3) + " W/m²",
+                   caption: "Power from 400 to 700 nm, for plant growth"),
             Metric(name: "CCT", value: result.cct.map { number($0, 0) + " K" } ?? "—",
-                   caption: result.cct == nil ? "Defined from 1000 to 25000 K within 0.05 of the blackbody colors"
+                   caption: result.cct == nil ? "Defined from 1000 to 25000 K"
+                       : nominal ? "Nominal only: too far from the blackbody colors"
                        : "Temperature of the blackbody with the nearest color"),
             Metric(name: "Duv", value: result.duv.map { number($0, 4) } ?? "—",
-                   caption: "Distance from the blackbody colors: positive is greener, negative pinker"),
-            Metric(name: "Melanopic EDI", value: significant(result.melanopicEdi) + " lx",
-                   caption: "Daylight illuminance with the same circadian (melanopsin) effect")
-        ]
-    }
-
-    private func groups(_ result: MetricsResult) -> [MetricGroup] {
-        [
-            MetricGroup(title: "Spectrum", metrics: [
-                Metric(name: "Irradiance", value: significant(result.irradiance) + " W/m²",
-                       caption: "Total power from \(number(result.minNm, 0)) to \(number(result.maxNm, 0)) nm"),
-                Metric(name: "Peak wavelength", value: number(result.peakWavelength, 0) + " nm",
-                       caption: "Where the spectral irradiance is highest"),
-                Metric(name: "Dominant wavelength", value: result.dominantWavelength.map { number($0, 0) + " nm" } ?? "—",
-                       caption: result.dominantWavelength == nil ? "None: the color is a purple"
-                           : "Single wavelength that matches the hue")
-            ]),
-            MetricGroup(title: "Chromaticity", metrics: [
-                Metric(name: "x, y", value: number(result.x, 4) + ", " + number(result.y, 4),
-                       caption: "CIE 1931"),
-                Metric(name: "u′, v′", value: number(result.u, 4) + ", " + number(result.v, 4),
-                       caption: "CIE 1976 UCS")
-            ]),
-            MetricGroup(title: "Vision and circadian", metrics: [
-                Metric(name: "S/P ratio", value: number(result.spRatio, 2),
-                       caption: "Night (rod) vision effect relative to day vision"),
-                Metric(name: "Melanopic DER", value: number(result.melanopicDer, 3),
-                       caption: "Circadian effect per lux relative to D65 daylight")
-            ]),
-            MetricGroup(title: "Blue-light hazard", metrics: [
-                Metric(name: "Weighted irradiance EB", value: significant(result.blueLightHazard) + " W/m²",
-                       caption: "Weighted for retinal blue-light hazard (IEC 62471)"),
-                Metric(name: "Efficacy KB,v", value: significant(result.blueLightEfficacy * 1000) + " mW/lm",
-                       caption: "Blue-light hazard per lumen of light")
-            ]),
-            MetricGroup(title: "Plant growth", metrics: [
-                Metric(name: "PPFD", value: significant(result.ppfd) + " µmol/m²/s",
-                       caption: "Photons from 400 to 700 nm per second"),
-                Metric(name: "PAR", value: significant(result.par) + " W/m²",
-                       caption: "Power from 400 to 700 nm")
-            ])
+                   caption: "Off the blackbody colors: + greener, − pinker"),
+            Metric(name: "x, y", value: number(result.x, 4) + ", " + number(result.y, 4),
+                   caption: "CIE 1931 chromaticity"),
+            Metric(name: "u′, v′", value: number(result.u, 4) + ", " + number(result.v, 4),
+                   caption: "CIE 1976 UCS chromaticity"),
+            Metric(name: "Dominant wavelength", value: result.dominantWavelength.map { number($0, 0) + " nm" } ?? "—",
+                   caption: result.dominantWavelength == nil ? "None: the color is a purple"
+                       : "Single wavelength that matches the hue"),
+            Metric(name: "Peak wavelength", value: number(result.peakWavelength, 0) + " nm",
+                   caption: "Where the spectral irradiance is highest"),
+            Metric(name: "S/P ratio", value: number(result.spRatio, 2),
+                   caption: "Night (rod) vision effect relative to day vision"),
+            Metric(name: "Melanopic DER", value: number(result.melanopicDer, 3),
+                   caption: "Circadian effect per lux relative to D65 daylight"),
+            Metric(name: "Blue-light hazard EB", value: number(result.blueLightHazard, 4) + " W/m²",
+                   caption: "Weighted for retinal blue-light hazard (IEC 62471)"),
+            Metric(name: "Blue-light efficacy KB,v", value: number(result.blueLightEfficacy * 1000, 3) + " mW/lm",
+                   caption: "Blue-light hazard per lumen of light")
         ]
     }
 }

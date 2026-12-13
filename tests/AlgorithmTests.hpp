@@ -51,6 +51,8 @@ private slots:
 
     void metricsReport();
 
+    void exposureReasons();
+
     void metricsStatus_data();
     void metricsStatus();
 

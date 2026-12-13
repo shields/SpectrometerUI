@@ -22,8 +22,8 @@ Status exposure(const SpdData &measurement);
 
 // Every value is finite when status is Ok. The values describe measurement.spd, which runs from
 // minNm to maxNm and is narrower than measurement.nativeSpd when a wavelength range was chosen for
-// the display. cct and duv are 0 when the chromaticity is more than 0.05 from the Planckian locus
-// or the CCT is outside 1000 to 25000 K, and dominantWavelength is 0 for a purple, which has none.
+// the display. cct and duv are 0 when the CCT is outside 1000 to 25000 K; beyond a Duv of 0.05 the
+// CCT is only nominal. dominantWavelength is 0 for a purple, which has none.
 struct Report
 {
     Status status = Status::NoSignal;
@@ -49,6 +49,7 @@ struct Report
 };
 
 Report report(const SpdData &measurement);
-const char *reason(Status status);
+// Advice for an exposure problem depends on whether the spectrometer adjusts its exposure itself.
+const char *reason(Status status, const SpdData &measurement);
 
 }

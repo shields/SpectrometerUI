@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ColorVectorGraphic: View {
     let result: Tm30Result
+    @State private var selected: Int?
+    @State private var hovering = false
 
     private static let extent = 1.5
     private static let testColor = Color(.sRGB, red: 0.94, green: 0.31, blue: 0.27)
@@ -34,7 +36,7 @@ struct ColorVectorGraphic: View {
                     wedge.addLine(to: polar(Self.extent, start + 22.5 * Double(step) / 8))
                 }
                 wedge.closeSubpath()
-                context.fill(wedge, with: .color(hue.color.opacity(0.18)))
+                context.fill(wedge, with: .color(hue.color.opacity(hue.number == selected ? 0.5 : 0.18)))
             }
 
             context.clip(to: Path(frame))
@@ -99,6 +101,49 @@ struct ColorVectorGraphic: View {
             corner("Duv", number(result.duv, 4), UnitPoint(x: 1, y: 1))
         }
         .aspectRatio(1, contentMode: .fit)
+        .overlay {
+            GeometryReader { geometry in
+                Rectangle()
+                    .fill(.clear)
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        if case .active(let location) = phase {
+                            hovering = true
+                            selected = bin(at: location, in: geometry.size)
+                        } else {
+                            hovering = false
+                            selected = nil
+                        }
+                    }
+                    .onTapGesture { location in
+                        let tapped = bin(at: location, in: geometry.size)
+                        // A touch screen has no hover to end the selection, so a repeated tap ends it there.
+                        selected = tapped == selected && !hovering ? nil : tapped
+                    }
+                if let hue = result.hues.first(where: { $0.number == selected }) {
+                    Callout(title: "Hue bin \(hue.number)",
+                            lines: ["Rf,hj \(number(hue.rf, 1))", "Rcs,hj \(number(hue.rcs, 1)) %",
+                                    "Rhs,hj \(number(hue.rhs, 3))"])
+                        .position(calloutCenter(hue, in: geometry.size))
+                        .allowsHitTesting(false)
+                }
+            }
+        }
         .frame(maxWidth: .infinity)
+    }
+
+    private func bin(at location: CGPoint, in size: CGSize) -> Int? {
+        let scale = min(size.width, size.height) / (2 * Self.extent)
+        let x = (location.x - size.width / 2) / scale
+        let y = (size.height / 2 - location.y) / scale
+        guard hypot(x, y) <= Self.extent else { return nil }
+        let degrees = (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+        return min(Int(degrees / 22.5), 15) + 1
+    }
+
+    private func calloutCenter(_ hue: Hue, in size: CGSize) -> CGPoint {
+        let scale = min(size.width, size.height) / (2 * Self.extent)
+        let angle = (22.5 * Double(hue.number - 1) + 11.25) * .pi / 180
+        return CGPoint(x: size.width / 2 + 0.55 * scale * cos(angle), y: size.height / 2 - 0.55 * scale * sin(angle))
     }
 }
