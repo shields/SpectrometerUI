@@ -300,6 +300,33 @@ private slots:
                 QCOMPARE(info.device, "Y21B7W10034CCPD");
                 QCOMPARE(info.exposure_ms, 30.);
                 QCOMPARE(y2_sample(selected.get(), 660).wavelength, 1000.);
+                const auto tm30 = y2_reading_tm30(selected.get());
+                QCOMPARE(tm30.status, int(Y2_TM30_OK));
+                for (const auto *array : {tm30.rf_hj, tm30.rcs_hj, tm30.rhs_hj, tm30.cvg_reference_xy, tm30.cvg_test_xy,
+                                          tm30.rf_ces, tm30.test_spd, tm30.reference_spd})
+                    QVERIFY(array);
+                SpdData rebuilt;
+                rebuilt.exposureStatus = u"NORMAL"_s;
+                for (size_t i = 0; i < info.count; ++i)
+                {
+                    const auto sample = y2_sample(selected.get(), i);
+                    rebuilt.nativeSpd.append({sample.wavelength, sample.irradiance});
+                }
+                const auto direct = Tm30::report(rebuilt);
+                QCOMPARE(direct.status, Tm30::Status::Ok);
+                QVERIFY(qAbs(tm30.rf - direct.details.rf) <= 1e-12);
+                QVERIFY(qAbs(tm30.rg - direct.details.rg) <= 1e-12);
+                QVERIFY(qAbs(tm30.cct - direct.cct) <= 1e-12);
+                const auto bin = y2_bin_color(0);
+                const auto expectedBin = Tm30::binColor(0);
+                QCOMPARE(int(bin.red), int(expectedBin[0]));
+                QCOMPARE(int(bin.green), int(expectedBin[1]));
+                QCOMPARE(int(bin.blue), int(expectedBin[2]));
+                const auto sampleColor = y2_sample_color(98);
+                const auto expectedSample = Tm30::sampleColors()[98];
+                QCOMPARE(int(sampleColor.red), int(expectedSample[0]));
+                QCOMPARE(int(sampleColor.green), int(expectedSample[1]));
+                QCOMPARE(int(sampleColor.blue), int(expectedSample[2]));
                 send(baseline);
                 bool advanced = false;
                 auto nextFrame = [&] {
@@ -384,8 +411,37 @@ private slots:
         QCOMPARE(meta.value(u"samples"_s).toInt(), 661);
         QCOMPARE(meta.value(u"exposure_ms"_s).toDouble(), 30.);
         const auto report = readFile(dir, u"report.html"_s);
-        for (const auto *label : {"661 samples", "Fidelity Rf", "Gamut Rg", "Local fidelity", "Color vector graphic", "manual", "NORMAL"})
+        for (const auto *label : {"661 samples", "Rf", "Rg", "Color vector graphic", "Local chroma shift", "Local hue shift",
+                                  "Local color fidelity", "Rf,CES", "Relative power (equal luminance)", "manual", "NORMAL"})
             QVERIFY2(report.contains(label), label);
+        QCOMPARE(report.count("<figure"), 6);
+        QVERIFY(!report.contains("<script"));
+        QVERIFY(!report.contains("http"));
+        const auto tm30 = meta.value(u"tm30"_s).toObject();
+        QCOMPARE(tm30.value(u"status"_s).toString(), u"ok"_s);
+        for (const auto *key : {"rf", "rg", "cct", "duv"})
+            QVERIFY2(isfinite(tm30.value(QString::fromLatin1(key)).toDouble(qQNaN())), key);
+    }
+
+    void unavailable()
+    {
+        QTemporaryDir output;
+        QVERIFY(output.isValid());
+        SpdData measurement;
+        measurement.deviceId = u"Y2 <test>"_s;
+        measurement.exposureStatus = u"NORMAL"_s;
+        measurement.date = QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5), QTimeZone::utc());
+        for (int nm = 340; nm <= 1000; ++nm)
+            measurement.nativeSpd.append({nm, 0.0});
+        const auto capture = Capture::save(measurement, output.path());
+        const QDir dir(output.filePath(u"Captures/"_s + capture));
+        const auto report = QString::fromUtf8(readFile(dir, u"report.html"_s));
+        QVERIFY(report.contains(QString::fromUtf8(Tm30::reason(Tm30::Status::NoSignal)).toHtmlEscaped()));
+        QVERIFY(report.contains(u"Y2 &lt;test&gt;"_s));
+        QVERIFY(!report.contains(u"<figure"_s));
+        QVERIFY(!report.contains(u"<script"_s));
+        const auto meta = QJsonDocument::fromJson(readFile(dir, u"measurement.json"_s)).object();
+        QCOMPARE(meta.value(u"tm30"_s).toObject().value(u"status"_s).toString(), u"no_signal"_s);
     }
 
     void noise()

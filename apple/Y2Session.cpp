@@ -1,6 +1,7 @@
 #include "Y2Session.h"
 #include "TorchBearerWorker.hpp"
 #include "Capture.hpp"
+#include "Tm30Report.hpp"
 #include <QCoreApplication>
 #include <QPointer>
 
@@ -19,10 +20,16 @@ void initializeQt()
 
 }
 
+struct Y2Frame
+{
+    shared_ptr<const SpdData> data;
+    shared_ptr<const Tm30::Report> report;
+};
+
 struct Y2Session
 {
     mutex lock;
-    shared_ptr<SpdData> latest;
+    Y2Frame latest;
     QByteArray error;
     QPointer<TorchBearerWorker> worker;
 };
@@ -47,7 +54,10 @@ void deleteFinishedSessions()
 
 struct Y2Reading
 {
-    shared_ptr<SpdData> data;
+    shared_ptr<const SpdData> data;
+    shared_ptr<const Tm30::Report> report;
+    array<double, 2 * Tm30::BIN_COUNT> cvgReference;
+    array<double, 2 * Tm30::BIN_COUNT> cvgTest;
     QByteArray device;
     QByteArray exposureStatus;
     QByteArray result;
@@ -89,8 +99,9 @@ Y2Session *y2_open(const char *port)
         [session](const shared_ptr<SpdData> &data) {
             if (!data->nativeSpd.isEmpty())
             {
+                auto report = make_shared<const Tm30::Report>(Tm30::report(*data));
                 scoped_lock guard(session->lock);
-                session->latest = data;
+                session->latest = {data, std::move(report)};
             }
         }, Qt::DirectConnection);
     QObject::connect(worker, &SpectrometerWorker::errorMesssage, worker,
@@ -142,11 +153,20 @@ int y2_all_finished()
 
 Y2Reading *y2_take_reading(Y2Session *session)
 {
-    scoped_lock guard(session->lock);
-    auto data = std::exchange(session->latest, {});
-    if (!data)
+    Y2Frame frame;
+    {
+        scoped_lock guard(session->lock);
+        frame = std::exchange(session->latest, {});
+    }
+    if (!frame.data)
         return nullptr;
-    return new Y2Reading{data, data->deviceId.toUtf8(), data->exposureStatus.toUtf8(), {}};
+    auto reading = new Y2Reading{frame.data, frame.report, {}, {}, frame.data->deviceId.toUtf8(), frame.data->exposureStatus.toUtf8(), {}};
+    for (int bin = 0; bin < Tm30::BIN_COUNT; ++bin)
+    {
+        tie(reading->cvgReference[2 * bin], reading->cvgReference[2 * bin + 1]) = frame.report->details.cvgReference[bin];
+        tie(reading->cvgTest[2 * bin], reading->cvgTest[2 * bin + 1]) = frame.report->details.cvgTest[bin];
+    }
+    return reading;
 }
 
 Y2ReadingInfo y2_reading_info(const Y2Reading *reading)
@@ -161,6 +181,56 @@ Y2Sample y2_sample(const Y2Reading *reading, size_t index)
     return {nm, value};
 }
 
+static_assert(Y2_TM30_OK == int(Tm30::Status::Ok));
+static_assert(Y2_TM30_BINS == Tm30::BIN_COUNT);
+static_assert(Y2_TM30_SAMPLES == Tm30::SAMPLE_COUNT);
+static_assert(Y2_TM30_POINTS == g_limitedVisSize);
+
+Y2Tm30 y2_reading_tm30(const Y2Reading *reading)
+{
+    const auto &report = *reading->report;
+    if (report.status != Tm30::Status::Ok)
+        return {.status = int(report.status), .reason = Tm30::reason(report.status)};
+    const auto &d = report.details;
+    return {
+        .status = Y2_TM30_OK,
+        .reason = nullptr,
+        .cct = report.cct,
+        .duv = report.duv,
+        .x = report.x,
+        .y = report.y,
+        .u = report.u,
+        .v = report.v,
+        .ra = report.ra,
+        .r9 = report.r9,
+        .rf = d.rf,
+        .rg = d.rg,
+        .rf_hj = d.rfHj.data(),
+        .rcs_hj = d.rcsHj.data(),
+        .rhs_hj = d.rhsHj.data(),
+        .cvg_reference_xy = reading->cvgReference.data(),
+        .cvg_test_xy = reading->cvgTest.data(),
+        .rf_ces = d.rfCes.data(),
+        .test_spd = d.test.constData(),
+        .reference_spd = d.reference.constData(),
+    };
+}
+
+static Y2Color color(const Tm30::Rgb &rgb)
+{
+    return {rgb[0], rgb[1], rgb[2]};
+}
+
+Y2Color y2_bin_color(int bin)
+{
+    return color(Tm30::binColor(bin));
+}
+
+Y2Color y2_sample_color(int sample)
+{
+    return color(Tm30::sampleColors().at(size_t(sample)));
+}
+
 void y2_release_reading(Y2Reading *reading)
 {
     delete reading;
@@ -172,7 +242,7 @@ const char *y2_save_reading(Y2Reading *reading, const char *directory, const cha
     try
     {
         const QString parent = QString::fromUtf8(directory);
-        const QString name = Capture::save(*reading->data, parent);
+        const QString name = Capture::save(*reading->data, parent, reading->report.get());
         reading->result = QDir(parent).filePath(u"Captures/"_s + name).toUtf8();
         return reading->result.constData();
     }

@@ -14,6 +14,38 @@ typedef struct {
     double irradiance;
 } Y2Sample;
 
+enum {
+    Y2_TM30_OK = 0,
+    Y2_TM30_BINS = 16,
+    Y2_TM30_SAMPLES = 99,
+    Y2_TM30_FIRST_NM = 380,
+    Y2_TM30_POINTS = 401
+};
+
+/* When status is Y2_TM30_OK, reason is NULL and every array pointer is set; otherwise reason says
+   why TM-30 is unavailable and every array pointer is NULL. The arrays stay valid until
+   y2_release_reading. rf_hj, rcs_hj and rhs_hj hold Y2_TM30_BINS values; cvg_reference_xy and
+   cvg_test_xy hold Y2_TM30_BINS x,y pairs; rf_ces holds Y2_TM30_SAMPLES values; test_spd and
+   reference_spd hold Y2_TM30_POINTS values from Y2_TM30_FIRST_NM in 1 nm steps, each scaled to a
+   10° Y of 100. */
+typedef struct {
+    int status;
+    const char *reason;
+    double cct, duv, x, y, u, v, ra, r9, rf, rg;
+    const double *rf_hj;
+    const double *rcs_hj;
+    const double *rhs_hj;
+    const double *cvg_reference_xy;
+    const double *cvg_test_xy;
+    const double *rf_ces;
+    const double *test_spd;
+    const double *reference_spd;
+} Y2Tm30;
+
+typedef struct {
+    unsigned char red, green, blue;
+} Y2Color;
+
 typedef struct {
     const char *device;
     const char *exposure_status;
@@ -33,6 +65,9 @@ int y2_all_finished(void);
 Y2Reading *y2_take_reading(Y2Session *session);
 Y2ReadingInfo y2_reading_info(const Y2Reading *reading);
 Y2Sample y2_sample(const Y2Reading *reading, size_t index);
+Y2Tm30 y2_reading_tm30(const Y2Reading *reading);
+Y2Color y2_bin_color(int bin);
+Y2Color y2_sample_color(int sample);
 void y2_release_reading(Y2Reading *reading);
 const char *y2_save_reading(Y2Reading *reading, const char *directory, const char **error);
 
