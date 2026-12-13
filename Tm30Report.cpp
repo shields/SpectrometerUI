@@ -9,6 +9,11 @@ namespace Tm30 {
 
 namespace {
 
+// Below 1667 K the Robertson CCT that CRI uses has no isotherms, so Ra and R9 would use the wrong
+// reference, and below about 1140 K some TM-30 hue bins hold no color samples.
+constexpr double minimumCct = 1667.0;
+constexpr double maximumCct = 25000.0;
+
 bool finite(double value)
 {
     return isfinite(value);
@@ -29,10 +34,15 @@ Status evaluate(const SpdData &measurement, Report &report)
     const auto &spd = measurement.nativeSpd;
     if (spd.isEmpty() || spd.first().first > 380.0 || spd.last().first < 780.0)
         return Status::NoCoverage;
-    if (measurement.exposureStatus == u"UNDER"_s)
-        return Status::Underexposed;
-    if (measurement.exposureStatus == u"OVER"_s)
-        return Status::Saturated;
+    if (!measurement.deviceFrame.isEmpty() || !measurement.exposureStatus.isEmpty())
+    {
+        if (measurement.exposureStatus == u"UNDER"_s)
+            return Status::Underexposed;
+        if (measurement.exposureStatus == u"OVER"_s)
+            return Status::Saturated;
+        if (measurement.exposureStatus != u"NORMAL"_s)
+            return Status::ExposureUnknown;
+    }
 
     VisData visible;
     DataSeqIterp sample(spd);
@@ -47,7 +57,7 @@ Status evaluate(const SpdData &measurement, Report &report)
     // computeCCT returns a CCT of 0 when the tristimulus values are too small to give a chromaticity.
     if (report.cct == 0.0)
         return Status::NoSignal;
-    if (!(report.cct >= 1000.0 && report.cct <= 25000.0))
+    if (!(report.cct >= minimumCct && report.cct <= maximumCct))
         return Status::CctOutOfRange;
 
     auto details = Tm30::analyze(visible, report.cct);
@@ -104,8 +114,10 @@ const char *reason(Status status)
             return "The reading is underexposed. Wait for automatic exposure to settle or add light.";
         case Status::Saturated:
             return "The reading is saturated. Reduce the light or the exposure time.";
+        case Status::ExposureUnknown:
+            return "The spectrometer did not confirm a good exposure for this reading.";
         case Status::CctOutOfRange:
-            return "TM-30 is defined only for a CCT from 1000 K to 25000 K.";
+            return "The TM-30 report covers sources with a CCT from 1667 K to 25000 K.";
         case Status::NotFinite:
             return "TM-30 could not be calculated for this spectrum.";
     }

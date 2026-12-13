@@ -686,42 +686,60 @@ void AlgorithmTests::tm30Report()
     COMPARE_NEAR(report.v, 9.0 * xyz.Y / (xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z), 1e-12);
     QCOMPARE(report.details.test.size(), g_limitedVisSize);
     QCOMPARE(report.details.reference.size(), g_limitedVisSize);
+
+    SpdData file;
+    file.nativeSpd = nativeSpectrum(m_led1);
+    QCOMPARE(Tm30::report(file).status, Tm30::Status::Ok);
+
+    for (const double kelvin : {1700.0, 24000.0})
+    {
+        SpdData blackBody;
+        blackBody.nativeSpd = nativeSpectrum(BlackBody::getViewLimited(kelvin) | ranges::to<VisData>());
+        QCOMPARE(Tm30::report(blackBody).status, Tm30::Status::Ok);
+    }
 }
 
 void AlgorithmTests::tm30ReportStatus_data()
 {
     QTest::addColumn<Data>("spectrum");
     QTest::addColumn<QString>("exposure");
+    QTest::addColumn<QByteArray>("frame");
     QTest::addColumn<Tm30::Status>("status");
 
     const VisData nan(g_limitedVisSize, numeric_limits<double>::quiet_NaN());
     const VisData cold = BlackBody::getViewLimited(800.0) | ranges::to<VisData>();
     const VisData hot = BlackBody::getViewLimited(40000.0) | ranges::to<VisData>();
+    const VisData warm = BlackBody::getViewLimited(1500.0) | ranges::to<VisData>();
     VisData faint = m_led1;
     for (double &value : faint)
         value *= 1e-30;
 
-    QTest::newRow("empty") << Data() << u"NORMAL"_s << Tm30::Status::NoCoverage;
-    QTest::newRow("starts at 400 nm") << nativeSpectrum(m_led1, 400, 780) << u"NORMAL"_s << Tm30::Status::NoCoverage;
-    QTest::newRow("ends at 770 nm") << nativeSpectrum(m_led1, 380, 770) << u"NORMAL"_s << Tm30::Status::NoCoverage;
-    QTest::newRow("zero") << nativeSpectrum(m_zero) << u"NORMAL"_s << Tm30::Status::NoSignal;
-    QTest::newRow("too faint for a chromaticity") << nativeSpectrum(faint) << u"NORMAL"_s << Tm30::Status::NoSignal;
-    QTest::newRow("NaN") << nativeSpectrum(nan) << u"NORMAL"_s << Tm30::Status::NotFinite;
-    QTest::newRow("underexposed") << nativeSpectrum(m_led1) << u"UNDER"_s << Tm30::Status::Underexposed;
-    QTest::newRow("saturated") << nativeSpectrum(m_led1) << u"OVER"_s << Tm30::Status::Saturated;
-    QTest::newRow("800 K") << nativeSpectrum(cold) << u"NORMAL"_s << Tm30::Status::CctOutOfRange;
-    QTest::newRow("40000 K") << nativeSpectrum(hot) << u"NORMAL"_s << Tm30::Status::CctOutOfRange;
+    QTest::newRow("empty") << Data() << u"NORMAL"_s << QByteArray() << Tm30::Status::NoCoverage;
+    QTest::newRow("starts at 400 nm") << nativeSpectrum(m_led1, 400, 780) << u"NORMAL"_s << QByteArray() << Tm30::Status::NoCoverage;
+    QTest::newRow("ends at 770 nm") << nativeSpectrum(m_led1, 380, 770) << u"NORMAL"_s << QByteArray() << Tm30::Status::NoCoverage;
+    QTest::newRow("zero") << nativeSpectrum(m_zero) << u"NORMAL"_s << QByteArray() << Tm30::Status::NoSignal;
+    QTest::newRow("too faint for a chromaticity") << nativeSpectrum(faint) << u"NORMAL"_s << QByteArray() << Tm30::Status::NoSignal;
+    QTest::newRow("NaN") << nativeSpectrum(nan) << u"NORMAL"_s << QByteArray() << Tm30::Status::NotFinite;
+    QTest::newRow("underexposed") << nativeSpectrum(m_led1) << u"UNDER"_s << QByteArray() << Tm30::Status::Underexposed;
+    QTest::newRow("saturated") << nativeSpectrum(m_led1) << u"OVER"_s << QByteArray() << Tm30::Status::Saturated;
+    QTest::newRow("800 K") << nativeSpectrum(cold) << u"NORMAL"_s << QByteArray() << Tm30::Status::CctOutOfRange;
+    QTest::newRow("40000 K") << nativeSpectrum(hot) << u"NORMAL"_s << QByteArray() << Tm30::Status::CctOutOfRange;
+    QTest::newRow("1500 K") << nativeSpectrum(warm) << u"NORMAL"_s << QByteArray() << Tm30::Status::CctOutOfRange;
+    QTest::newRow("unknown exposure") << nativeSpectrum(m_led1) << u"unknown"_s << QByteArray() << Tm30::Status::ExposureUnknown;
+    QTest::newRow("device frame without a status") << nativeSpectrum(m_led1) << QString() << QByteArray("frame") << Tm30::Status::ExposureUnknown;
 }
 
 void AlgorithmTests::tm30ReportStatus()
 {
     QFETCH(Data, spectrum);
     QFETCH(QString, exposure);
+    QFETCH(QByteArray, frame);
     QFETCH(Tm30::Status, status);
 
     SpdData measurement;
     measurement.nativeSpd = spectrum;
     measurement.exposureStatus = exposure;
+    measurement.deviceFrame = frame;
     const auto report = Tm30::report(measurement);
     QCOMPARE(report.status, status);
     QVERIFY(Tm30::reason(report.status) != nullptr);

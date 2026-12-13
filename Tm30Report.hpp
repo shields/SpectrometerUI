@@ -13,6 +13,7 @@ enum class Status
     NoSignal,
     Underexposed,
     Saturated,
+    ExposureUnknown,
     CctOutOfRange,
     NotFinite,
 };

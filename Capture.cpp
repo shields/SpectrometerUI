@@ -28,6 +28,7 @@ const char *statusName(Tm30::Status status)
         case Tm30::Status::NoSignal: return "no_signal";
         case Tm30::Status::Underexposed: return "underexposed";
         case Tm30::Status::Saturated: return "saturated";
+        case Tm30::Status::ExposureUnknown: return "exposure_unknown";
         case Tm30::Status::CctOutOfRange: return "cct_out_of_range";
         case Tm30::Status::NotFinite: return "not_finite";
     }
