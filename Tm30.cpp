@@ -279,20 +279,71 @@ static Jpapbp JMh_to_CAM02UCS(double J, double M, double h)
     return {Jp, ap, bp};
 }
 
-// Interpolate CES reflectances from 5nm to 1nm and apply the illuminant
+// From 390 to 770 nm the CIE 224:2017 1 nm CES reflectances are the Sprague (1880) interpolation of
+// the 5 nm table. Within 10 nm of either end they differ from it by less than 0.005.
+
+using Reflectance = array<double, g_limitedVisSize>;
+
+static Reflectance spragueInterpolate(const array<double, Tm30Data::CES_N> &y)
+{
+    constexpr int n = Tm30Data::CES_N;
+    constexpr double C[4][6] = {
+        { 884, -1960,  3033, -2648,  1080,  -180},
+        { 508,  -540,   488,  -367,   144,   -24},
+        { -24,   144,  -367,   488,  -540,   508},
+        {-180,  1080, -2648,  3033, -1960,   884},
+    };
+    auto pad = [&](int row, int first) {
+        double sum = 0.0;
+        for (int k = 0; k < 6; ++k)
+            sum += C[row][k] * y[first + k];
+        return sum / 209.0;
+    };
+
+    array<double, n + 4> r;
+    r[0] = pad(0, 0);
+    r[1] = pad(1, 0);
+    ranges::copy(y, r.begin() + 2);
+    r[n + 2] = pad(2, n - 6);
+    r[n + 3] = pad(3, n - 6);
+
+    Reflectance result;
+    for (int j = 0; j < n; ++j)
+    {
+        result[5 * j] = y[j];
+        if (j == n - 1)
+            break;
+        const int i = j + 2;
+        const double a1 = (2 * r[i - 2] - 16 * r[i - 1] + 16 * r[i + 1] - 2 * r[i + 2]) / 24.0;
+        const double a2 = (-r[i - 2] + 16 * r[i - 1] - 30 * r[i] + 16 * r[i + 1] - r[i + 2]) / 24.0;
+        const double a3 = (-9 * r[i - 2] + 39 * r[i - 1] - 70 * r[i] + 66 * r[i + 1] - 33 * r[i + 2] + 7 * r[i + 3]) / 24.0;
+        const double a4 = (13 * r[i - 2] - 64 * r[i - 1] + 126 * r[i] - 124 * r[i + 1] + 61 * r[i + 2] - 12 * r[i + 3]) / 24.0;
+        const double a5 = (-5 * r[i - 2] + 25 * r[i - 1] - 50 * r[i] + 50 * r[i + 1] - 25 * r[i + 2] + 5 * r[i + 3]) / 24.0;
+        for (int t = 1; t < 5; ++t)
+        {
+            const double X = t / 5.0;
+            result[5 * j + t] = r[i] + X * (a1 + X * (a2 + X * (a3 + X * (a4 + X * a5))));
+        }
+    }
+    return result;
+}
+
+static const Reflectance &cesReflectance(int cesIndex)
+{
+    static const auto reflectances = [] {
+        array<Reflectance, Tm30Data::CES_COUNT> result;
+        for (int s = 0; s < Tm30Data::CES_COUNT; ++s)
+            result[s] = spragueInterpolate(Tm30Data::CES[s]);
+        return result;
+    }();
+    return reflectances[cesIndex];
+}
 
 static VisData cesSPD(const VisData &illuminant, int cesIndex)
 {
-    // CES data is at 5nm (380-780); interpolate to 1nm and multiply by illuminant
-    constexpr int step = 5;
-    const auto rfl = views::zip(
-        views::iota(0, (g_limitedVisSize + step - 1) / step) | views::transform([](auto i){return 380 + (i * step);}),
-        Tm30Data::CES[cesIndex]
-    );
-    DataSeqIterp dsiRfl(rfl);
-    return views::zip(views::iota(380), illuminant) | views::transform([&dsiRfl](auto &&zipped) {
-        auto &&[wavelength, ill] = zipped;
-        return dsiRfl.get(wavelength) * ill;
+    return views::zip(cesReflectance(cesIndex), illuminant) | views::transform([](auto &&zipped) {
+        auto &&[reflectance, ill] = zipped;
+        return reflectance * ill;
     }) | ranges::to<VisData>();
 }
 
@@ -320,23 +371,25 @@ static double polygonArea(const array<pair<double, double>, 16> &pts)
     return abs(area) * 0.5;
 }
 
-void compute(SpdData &spdData, const VisData &testSpd)
-{
-    const double CCT = spdData.cct;
+static_assert(Tm30Data::CES_COUNT == SAMPLE_COUNT);
 
+optional<Details> analyze(const VisData &testSpd, double CCT)
+{
     auto refSpd = referenceIlluminant(CCT);
 
     const double Y_test = computeY_10deg(testSpd);
     const double Y_ref = computeY_10deg(refSpd);
     if (Y_test <= 0.0 || Q_UNLIKELY(Y_ref <= 0.0))
     {
-        return;
+        return nullopt;
     }
 
     const double k_test = 100.0 / Y_test;
     const double k_ref = 100.0 / Y_ref;
 
-    VisData testNorm(g_limitedVisSize);
+    Details details;
+    VisData &testNorm = details.test;
+    testNorm.resize(g_limitedVisSize);
     for (qsizetype i = 0; i < g_limitedVisSize; ++i)
     {
         testNorm[i] = testSpd[i] * k_test;
@@ -357,9 +410,9 @@ void compute(SpdData &spdData, const VisData &testSpd)
     // For each CES, compute XYZ under test & reference, then CIECAM02 → CAM02-UCS
     double sumDeltaE = 0.0;
 
-    array<vector<pair<double, double>>, 16> binTest, binRef;
-    array<double, 16> binSumDeltaE = {};
-    array<int, 16> binCount = {};
+    array<Entry, BIN_COUNT> sumTest{}, sumRef{};
+    array<double, BIN_COUNT> binSumDeltaE{}, binSumHue{};
+    auto &binCount = details.binCount;
     for (int s = 0; s < Tm30Data::CES_COUNT; ++s)
     {
         // CES under test illuminant
@@ -380,48 +433,108 @@ void compute(SpdData &spdData, const VisData &testSpd)
         const double dbp = ucsTest.bp - ucsRef.bp;
         const double dE = sqrt(dJp * dJp + dap * dap + dbp * dbp);
         sumDeltaE += dE;
+        details.rfCes[s] = deltaE_to_Rf(dE);
+        details.referenceHue[s] = camRef.h;
 
-        const double refHue = atan2(ucsRef.bp, ucsRef.ap);
-        const double hue = (refHue < 0.0) ? (refHue + 2.0 * numbers::pi) : refHue;
-        const int bin = static_cast<int>(floor(hue / (numbers::pi / 8.0))) % 16;
+        const int bin = static_cast<int>(floor(camRef.h / 22.5)) % BIN_COUNT;
         binSumDeltaE[bin] += dE;
+        binSumHue[bin] += camRef.h;
         binCount[bin]++;
-        binTest[bin].emplace_back(ucsTest.ap, ucsTest.bp);
-        binRef[bin].emplace_back(ucsRef.ap, ucsRef.bp);
+        sumTest[bin].first += ucsTest.ap;
+        sumTest[bin].second += ucsTest.bp;
+        sumRef[bin].first += ucsRef.ap;
+        sumRef[bin].second += ucsRef.bp;
     }
 
-    // Compute Rf (overall and per-bin)
-    const double meanDeltaE = sumDeltaE / Tm30Data::CES_COUNT;
-    spdData.tm30Rf = deltaE_to_Rf(meanDeltaE);
+    details.rf = deltaE_to_Rf(sumDeltaE / Tm30Data::CES_COUNT);
 
-    spdData.tm30Rfi.resize(16);
-    for (int bin = 0; bin < 16; ++bin)
+    constexpr double nan = numeric_limits<double>::quiet_NaN();
+    auto &avgTest = details.testAverages;
+    auto &avgRef = details.referenceAverages;
+    for (int bin = 0; bin < BIN_COUNT; ++bin)
     {
-        const double binMeanDeltaE = (binCount[bin] > 0) ? binSumDeltaE[bin] / binCount[bin] : 0.0;
-        spdData.tm30Rfi[bin] = deltaE_to_Rf(binMeanDeltaE);
-    }
+        const int n = binCount[bin];
+        details.rfHj[bin] = deltaE_to_Rf(n > 0 ? binSumDeltaE[bin] / n : 0.0);
+        if (n == 0)
+        {
+            details.rcsHj[bin] = details.rhsHj[bin] = nan;
+            details.cvgReference[bin] = details.cvgTest[bin] = {nan, nan};
+            continue;
+        }
 
-    // Compute Rg (Gamut Index)
-    // Average a'b' per bin for test and reference
-    auto &avgTest = spdData.tm30TestBins;
-    auto &avgRef = spdData.tm30ReferenceBins;
-    for (int bin = 0; bin < 16; ++bin)
-    {
-        double sumA_t = 0, sumB_t = 0, sumA_r = 0, sumB_r = 0;
-        int n_t = static_cast<int>(binTest[bin].size());
-        int n_r = static_cast<int>(binRef[bin].size());
+        avgTest[bin] = {sumTest[bin].first / n, sumTest[bin].second / n};
+        avgRef[bin] = {sumRef[bin].first / n, sumRef[bin].second / n};
 
-        for (auto &[a, b] : binTest[bin]) { sumA_t += a; sumB_t += b; }
-        for (auto &[a, b] : binRef[bin]) { sumA_r += a; sumB_r += b; }
+        const double norm = hypot(avgRef[bin].first, avgRef[bin].second);
+        const double theta = (22.5 * bin + 11.25) * numbers::pi / 180.0;
+        const double da = avgTest[bin].first - avgRef[bin].first;
+        const double db = avgTest[bin].second - avgRef[bin].second;
+        details.rcsHj[bin] = 100.0 * (da * cos(theta) + db * sin(theta)) / norm;
+        details.rhsHj[bin] = (-da * sin(theta) + db * cos(theta)) / norm;
 
-        avgTest[bin] = (n_t > 0) ? pair{sumA_t / n_t, sumB_t / n_t} : pair{0.0, 0.0};
-        avgRef[bin] = (n_r > 0) ? pair{sumA_r / n_r, sumB_r / n_r} : pair{0.0, 0.0};
+        const double meanHue = binSumHue[bin] / n * numbers::pi / 180.0;
+        details.cvgReference[bin] = {cos(meanHue), sin(meanHue)};
+        details.cvgTest[bin] = {cos(meanHue) + da / norm, sin(meanHue) + db / norm};
     }
 
     const double areaTest = polygonArea(avgTest);
     const double areaRef = polygonArea(avgRef);
+    details.rg = (areaRef > 0.0) ? 100.0 * areaTest / areaRef : 0.0;
 
-    spdData.tm30Rg = (areaRef > 0.0) ? 100.0 * areaTest / areaRef : 0.0;
+    details.reference = std::move(refSpd);
+    return details;
+}
+
+void compute(SpdData &spdData, const VisData &testSpd)
+{
+    const auto details = analyze(testSpd, spdData.cct);
+    if (!details)
+    {
+        return;
+    }
+
+    spdData.tm30Rf = details->rf;
+    spdData.tm30Rg = details->rg;
+    spdData.tm30Rfi.assign(details->rfHj.cbegin(), details->rfHj.cend());
+    spdData.tm30TestBins = details->testAverages;
+    spdData.tm30ReferenceBins = details->referenceAverages;
+}
+
+Rgb binColor(int bin)
+{
+    static constexpr array<Rgb, BIN_COUNT> colors{{
+        {0xe7, 0x42, 0x3f}, {0xe9, 0x63, 0x3a}, {0xec, 0x85, 0x31}, {0xef, 0xa7, 0x2b},
+        {0xf2, 0xca, 0x26}, {0xbf, 0xc8, 0x32}, {0x6d, 0xc0, 0x4f}, {0x00, 0xb7, 0x6d},
+        {0x00, 0xab, 0x92}, {0x00, 0x9e, 0xb5}, {0x00, 0x90, 0xce}, {0x1a, 0x74, 0xd2},
+        {0x5b, 0x55, 0xc5}, {0x97, 0x47, 0xa8}, {0xc6, 0x3e, 0x8b}, {0xe0, 0x3e, 0x6a},
+    }};
+    return colors.at(size_t(bin));
+}
+
+const array<Rgb, SAMPLE_COUNT> &sampleColors()
+{
+    static const array<Rgb, SAMPLE_COUNT> colors = [] {
+        const auto d65 = CieDIlluminantData::getSpd(6504.0);
+        const double whiteY = CieXyz1931TwoDegData::getXyzFromSpdLimited(d65).Y;
+        auto encode = [](double linear) {
+            const double v = clamp(linear, 0.0, 1.0);
+            const double srgb = v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
+            return static_cast<uint8_t>(lround(srgb * 255.0));
+        };
+        array<Rgb, SAMPLE_COUNT> result;
+        for (int s = 0; s < SAMPLE_COUNT; ++s)
+        {
+            const XYZ xyz = CieXyz1931TwoDegData::getXyzFromSpdLimited(cesSPD(d65, s));
+            const double X = xyz.X / whiteY, Y = xyz.Y / whiteY, Z = xyz.Z / whiteY;
+            result[s] = {
+                encode(3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z),
+                encode(-0.9692660 * X + 1.8760108 * Y + 0.0415560 * Z),
+                encode(0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z),
+            };
+        }
+        return result;
+    }();
+    return colors;
 }
 
 }

@@ -68,10 +68,11 @@ static optional g_locusTableInitThrJoin = qScopeGuard([] {
         g_locusTableInitThr.join();
     }
 });
+static once_flag g_locusTableReady;
 
 pair<double, double> computeCCT(const VisData &spd)
 {
-    g_locusTableInitThrJoin.reset();
+    call_once(g_locusTableReady, [] { g_locusTableInitThrJoin.reset(); });
 
     const auto &table = g_locusTable;
     if (table.size() < 3)

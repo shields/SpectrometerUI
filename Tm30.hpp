@@ -9,6 +9,34 @@ class SpdData;
 
 namespace Tm30 {
 
+constexpr int BIN_COUNT = 16;
+constexpr int SAMPLE_COUNT = 99;
+
+using Rgb = array<uint8_t, 3>;
+
+struct Details
+{
+    double rf = 0.0;
+    double rg = 0.0;
+    array<double, BIN_COUNT> rfHj{};
+    array<double, BIN_COUNT> rcsHj{};
+    array<double, BIN_COUNT> rhsHj{};
+    array<int, BIN_COUNT> binCount{};
+    array<Entry, BIN_COUNT> testAverages{};
+    array<Entry, BIN_COUNT> referenceAverages{};
+    array<Entry, BIN_COUNT> cvgReference{};
+    array<Entry, BIN_COUNT> cvgTest{};
+    array<double, SAMPLE_COUNT> rfCes{};
+    array<double, SAMPLE_COUNT> referenceHue{};
+    VisData test;
+    VisData reference;
+};
+
+optional<Details> analyze(const VisData &testSpd, double cct);
+
 void compute(SpdData &spdData, const VisData &testSpd);
+
+Rgb binColor(int bin);
+const array<Rgb, SAMPLE_COUNT> &sampleColors();
 
 }

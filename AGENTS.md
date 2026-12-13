@@ -44,7 +44,7 @@ How to run tests:
 - Using the `build/ai` directory from the build example above:
   - Note: tests are only built if `-DBUILD_TESTS=ON` is passed to CMake (default OFF).
   - Configure & build tests: `cmake -B build/ai -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON && cmake --build build/ai`
-  - Run all tests: `ctest --test-dir build/ai --output-on-failure`
+  - Run all tests: `ctest --test-dir build/ai --output-on-failure`. `AlgorithmTests` runs `python3` with the `colour-science` and `scipy` packages to compute reference values; to provide them, prefix the command with `uv run --no-project --with colour-science --with scipy`.
   - List tests: `ctest --test-dir build/ai -N`
   - Run tests matching a regex: `ctest --test-dir build/ai -R <regex>`
   - Or run a test binary directly (typically under `build/ai/tests/`).

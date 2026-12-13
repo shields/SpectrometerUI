@@ -41,6 +41,12 @@ private slots:
     void tm30Generated_data();
     void tm30Generated();
 
+    void tm30Identity();
+    void tm30Report();
+
+    void tm30ReportStatus_data();
+    void tm30ReportStatus();
+
 private:
     VisData m_led1;
     VisData m_led9;

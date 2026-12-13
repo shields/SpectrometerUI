@@ -12,6 +12,7 @@
 #include <Ohno2013.hpp>
 #include <SpdData.hpp>
 #include <Tm30.hpp>
+#include <Tm30Report.hpp>
 
 static bool loadSpectrumCsv(const QString &path, int valueColumn, VisData &out)
 {
@@ -228,7 +229,22 @@ static bool referenceCri(const VisData &spd, double &ra, QVarLengthArray<double,
     return true;
 }
 
-static bool referenceTm30(const VisData &spd, double &rf, double &rg, QVarLengthArray<double, 16> &bins)
+struct Tm30Reference
+{
+    double rf = 0.0;
+    double rg = 0.0;
+    double cct = 0.0;
+    double duv = 0.0;
+    array<double, Tm30::BIN_COUNT> rfHj{};
+    array<double, Tm30::BIN_COUNT> rcsHj{};
+    array<double, Tm30::BIN_COUNT> rhsHj{};
+    array<double, Tm30::SAMPLE_COUNT> rfCes{};
+    array<double, Tm30::SAMPLE_COUNT> referenceHue{};
+    array<Entry, Tm30::BIN_COUNT> cvgReference{};
+    array<Entry, Tm30::BIN_COUNT> cvgTest{};
+};
+
+static optional<Tm30Reference> referenceTm30(const VisData &spd)
 {
     QString csv;
     csv.reserve(spd.size() * 16);
@@ -242,39 +258,45 @@ static bool referenceTm30(const VisData &spd, double &rf, double &rg, QVarLength
 
     QString out;
     const QString script =
-        u"import sys, numpy as np, colour, tempfile\n"_s
-        u"from colour import SpectralDistribution\n"_s
-        u"csv = sys.stdin.read()\n"_s
-        u"tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.csv')\n"_s
-        u"tmp.write(csv.encode('utf-8'))\n"_s
-        u"tmp.close()\n"_s
-        u"data = np.loadtxt(tmp.name, delimiter=',')\n"_s
-        u"sd = SpectralDistribution(data[:, 1], data[:, 0])\n"_s
+        u"import sys, numpy as np, colour\n"_s
+        u"data = np.loadtxt(sys.stdin, delimiter=',')\n"_s
+        u"sd = colour.SpectralDistribution(data[:, 1], data[:, 0])\n"_s
         u"res = colour.quality.colour_fidelity_index(sd, additional_data=True, method='ANSI/IES TM-30-18')\n"_s
-        u"vals = [res.R_f, res.R_g] + list(res.R_fs)\n"_s
+        u"h = res.colorimetry_data[1].JMh[:, 2]\n"_s
+        u"hues = np.radians([np.mean(h[res.bins == j]) for j in range(16)])\n"_s
+        u"ref = np.column_stack([np.cos(hues), np.sin(hues)])\n"_s
+        u"test = ref + (res.averages_test - res.averages_reference) / res.average_norms[:, None]\n"_s
+        u"vals = [res.R_f, res.R_g, res.CCT, res.D_uv, *res.R_fs, *res.R_cs, *res.R_hs, *res.R_s, *h, *ref.ravel(), *test.ravel()]\n"_s
         u"print(' '.join(f'{v:.12f}' for v in vals))\n"_s;
 
     if (!runPythonReference(script, csv, out))
-        return false;
+        return nullopt;
     const auto parts = out.split(QRegularExpression(u"\\s+"_s), Qt::SkipEmptyParts);
-    if (parts.size() != 18)
-        return false;
+    if (parts.size() != 4 + 3 * Tm30::BIN_COUNT + 2 * Tm30::SAMPLE_COUNT + 4 * Tm30::BIN_COUNT)
+        return nullopt;
 
-    bool ok = false;
-    rf = parts[0].toDouble(&ok);
+    qsizetype next = 0;
+    bool ok = true;
+    auto take = [&] {
+        bool parsed = false;
+        const double value = parts[next++].toDouble(&parsed);
+        ok = ok && parsed;
+        return value;
+    };
+    Tm30Reference reference;
+    reference.rf = take();
+    reference.rg = take();
+    reference.cct = take();
+    reference.duv = take();
+    for (auto *values : {&reference.rfHj, &reference.rcsHj, &reference.rhsHj})
+        ranges::generate(*values, take);
+    ranges::generate(reference.rfCes, take);
+    ranges::generate(reference.referenceHue, take);
+    for (auto *points : {&reference.cvgReference, &reference.cvgTest})
+        ranges::generate(*points, [&] { return Entry{take(), take()}; });
     if (!ok)
-        return false;
-    rg = parts[1].toDouble(&ok);
-    if (!ok)
-        return false;
-    bins.resize(16);
-    for (int i = 0; i < 16; ++i)
-    {
-        bins[i] = parts[i + 2].toDouble(&ok);
-        if (!ok)
-            return false;
-    }
-    return true;
+        return nullopt;
+    return reference;
 }
 
 static void seedCctDuv(SpdData &spdData, const VisData &spd)
@@ -530,6 +552,60 @@ void AlgorithmTests::cri()
         COMPARE_NEAR(spdData.R[i], expectedRi[i], 0.1);
 }
 
+static Data nativeSpectrum(const VisData &spd, int firstNm = 380, int lastNm = 780)
+{
+    Data data;
+    for (int nm = firstNm; nm <= lastNm; ++nm)
+        data.append({double(nm), spd.value(nm - 380, spd.isEmpty() ? 0.0 : spd.last())});
+    return data;
+}
+
+static void compareTm30(const VisData &spd)
+{
+    const auto expected = referenceTm30(spd);
+    QVERIFY2(expected, qPrintable(u"python TM-30 reference failed"_s));
+
+    SpdData spdData;
+    seedCctDuv(spdData, spd);
+    COMPARE_NEAR(spdData.cct, expected->cct, 5.0);
+    COMPARE_NEAR(spdData.duv, expected->duv, 5e-5);
+
+    Tm30::compute(spdData, spd);
+    COMPARE_NEAR(spdData.tm30Rf, expected->rf, 0.05);
+    COMPARE_NEAR(spdData.tm30Rg, expected->rg, 0.05);
+    QCOMPARE(spdData.tm30Rfi.size(), Tm30::BIN_COUNT);
+
+    const auto details = Tm30::analyze(spd, spdData.cct);
+    QVERIFY(details);
+    COMPARE_NEAR(details->rf, expected->rf, 0.05);
+    COMPARE_NEAR(details->rg, expected->rg, 0.05);
+    array<bool, Tm30::BIN_COUNT> ambiguous{};
+    for (int s = 0; s < Tm30::SAMPLE_COUNT; ++s)
+    {
+        COMPARE_NEAR(details->rfCes[s], expected->rfCes[s], 0.05);
+        const int bin = int(floor(details->referenceHue[s] / 22.5)) % Tm30::BIN_COUNT;
+        const int expectedBin = int(floor(expected->referenceHue[s] / 22.5)) % Tm30::BIN_COUNT;
+        if (bin == expectedBin)
+            continue;
+        const double hue = expected->referenceHue[s];
+        QVERIFY2(abs(hue - 22.5 * round(hue / 22.5)) < 0.5, qPrintable(u"CES %1 is in bin %2 instead of %3"_s.arg(s + 1).arg(bin + 1).arg(expectedBin + 1)));
+        ambiguous[bin] = ambiguous[expectedBin] = true;
+    }
+
+    for (int i = 0; i < Tm30::BIN_COUNT; ++i)
+    {
+        if (ambiguous[i])
+            continue;
+        COMPARE_NEAR(details->rfHj[i], expected->rfHj[i], 0.05);
+        COMPARE_NEAR(details->rcsHj[i], expected->rcsHj[i], 0.1);
+        COMPARE_NEAR(details->rhsHj[i], expected->rhsHj[i], 1e-3);
+        COMPARE_NEAR(details->cvgReference[i].first, expected->cvgReference[i].first, 1e-3);
+        COMPARE_NEAR(details->cvgReference[i].second, expected->cvgReference[i].second, 1e-3);
+        COMPARE_NEAR(details->cvgTest[i].first, expected->cvgTest[i].first, 1e-3);
+        COMPARE_NEAR(details->cvgTest[i].second, expected->cvgTest[i].second, 1e-3);
+    }
+}
+
 void AlgorithmTests::tm30_data()
 {
     QTest::addColumn<QString>("sample");
@@ -539,63 +615,117 @@ void AlgorithmTests::tm30_data()
     QTest::newRow("Sun") << u"Sun"_s;
 }
 
+void AlgorithmTests::tm30()
+{
+    QFETCH(QString, sample);
+    const VisData *spd = sampleForName(sample, m_led1, m_led9, m_sun);
+    QVERIFY2(spd != nullptr, qPrintable(u"unknown sample"_s));
+    compareTm30(*spd);
+}
+
 void AlgorithmTests::tm30Generated_data()
 {
     QTest::addColumn<GeneratedSpectrumKind>("kind");
     QTest::addColumn<double>("cct");
 
-    QTest::newRow("blackBody 2700K") << GeneratedSpectrumKind::BlackBody << 2700.0;
-    QTest::newRow("blackBody 4500K") << GeneratedSpectrumKind::BlackBody << 4500.0;
-    QTest::newRow("blackBody 6500K") << GeneratedSpectrumKind::BlackBody << 6500.0;
-    QTest::newRow("daylight 2700K") << GeneratedSpectrumKind::Daylight << 2700.0;
-    QTest::newRow("daylight 4500K") << GeneratedSpectrumKind::Daylight << 4500.0;
-    QTest::newRow("daylight 6500K") << GeneratedSpectrumKind::Daylight << 6500.0;
+    for (const double cct : {2700.0, 3000.0, 4200.0, 4500.0, 4800.0, 6500.0})
+    {
+        QTest::addRow("blackBody %dK", int(cct)) << GeneratedSpectrumKind::BlackBody << cct;
+        QTest::addRow("daylight %dK", int(cct)) << GeneratedSpectrumKind::Daylight << cct;
+    }
 }
 
 void AlgorithmTests::tm30Generated()
 {
     QFETCH(GeneratedSpectrumKind, kind);
     QFETCH(double, cct);
-
-    const auto spectrumKind = static_cast<GeneratedSpectrumKind>(kind);
-    const VisData spd = generatedSpectrum(spectrumKind, cct);
-
-    double expectedRf = 0.0;
-    double expectedRg = 0.0;
-    QVarLengthArray<double, 16> expectedBins;
-    QVERIFY2(referenceTm30(spd, expectedRf, expectedRg, expectedBins), qPrintable(u"python TM-30 reference failed"_s));
-
-    SpdData spdData;
-    seedCctDuv(spdData, spd);
-    Tm30::compute(spdData, spd);
-
-    COMPARE_NEAR(spdData.tm30Rf, expectedRf, 0.05);
-    COMPARE_NEAR(spdData.tm30Rg, expectedRg, 0.05);
-    QCOMPARE(spdData.tm30Rfi.size(), 16);
-    for (qsizetype i = 0; i < expectedBins.size(); ++i)
-        COMPARE_NEAR(spdData.tm30Rfi[i], expectedBins[i], 0.05);
+    compareTm30(generatedSpectrum(kind, cct));
 }
 
-void AlgorithmTests::tm30()
+void AlgorithmTests::tm30Identity()
 {
-    QFETCH(QString, sample);
-    const VisData *spd = sampleForName(sample, m_led1, m_led9, m_sun);
-    QVERIFY2(spd != nullptr, qPrintable(u"unknown sample"_s));
+    const VisData spd = BlackBody::getViewLimited(3000.0) | ranges::to<VisData>();
+    const auto details = Tm30::analyze(spd, 3000.0);
+    QVERIFY(details);
+    COMPARE_NEAR(details->rf, 100.0, 1e-3);
+    COMPARE_NEAR(details->rg, 100.0, 1e-9);
+    for (int i = 0; i < Tm30::BIN_COUNT; ++i)
+    {
+        COMPARE_NEAR(details->rcsHj[i], 0.0, 1e-9);
+        COMPARE_NEAR(details->rhsHj[i], 0.0, 1e-9);
+        COMPARE_NEAR(details->cvgTest[i].first, details->cvgReference[i].first, 1e-9);
+        COMPARE_NEAR(details->cvgTest[i].second, details->cvgReference[i].second, 1e-9);
+    }
+}
 
-    double expectedRf = 0.0;
-    double expectedRg = 0.0;
-    QVarLengthArray<double, 16> expectedBins;
-    QVERIFY2(referenceTm30(*spd, expectedRf, expectedRg, expectedBins), qPrintable(u"python TM-30 reference failed"_s));
+void AlgorithmTests::tm30Report()
+{
+    SpdData measurement;
+    measurement.nativeSpd = nativeSpectrum(m_led1, 340, 1000);
+    measurement.exposureStatus = u"NORMAL"_s;
+    const auto report = Tm30::report(measurement);
+    QCOMPARE(report.status, Tm30::Status::Ok);
+    QVERIFY(Tm30::reason(report.status) == nullptr);
 
-    SpdData spdData;
-    seedCctDuv(spdData, *spd);
-    Tm30::compute(spdData, *spd);
+    const auto [cct, duv] = Ohno2013::computeCCT(m_led1);
+    COMPARE_NEAR(report.cct, cct, 1e-9);
+    COMPARE_NEAR(report.duv, duv, 1e-9);
+    const auto details = Tm30::analyze(m_led1, cct);
+    QVERIFY(details);
+    COMPARE_NEAR(report.details.rf, details->rf, 1e-9);
+    COMPARE_NEAR(report.details.rg, details->rg, 1e-9);
 
-    COMPARE_NEAR(spdData.tm30Rf, expectedRf, 0.05);
-    COMPARE_NEAR(spdData.tm30Rg, expectedRg, 0.05);
-    QCOMPARE(spdData.tm30Rfi.size(), 16);
-    for (qsizetype i = 0; i < expectedBins.size(); ++i)
-        COMPARE_NEAR(spdData.tm30Rfi[i], expectedBins[i], 0.05);
+    SpdData cri;
+    Cri::compute(cri, m_led1);
+    COMPARE_NEAR(report.ra, cri.Ra, 1e-9);
+    COMPARE_NEAR(report.r9, cri.R[8], 1e-9);
+
+    const XYZ xyz = CieXyz1931TwoDegData::getXyzFromSpdLimited(m_led1);
+    COMPARE_NEAR(report.x, xyz.X / (xyz.X + xyz.Y + xyz.Z), 1e-12);
+    COMPARE_NEAR(report.u, 4.0 * xyz.X / (xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z), 1e-12);
+    COMPARE_NEAR(report.v, 9.0 * xyz.Y / (xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z), 1e-12);
+    QCOMPARE(report.details.test.size(), g_limitedVisSize);
+    QCOMPARE(report.details.reference.size(), g_limitedVisSize);
+}
+
+void AlgorithmTests::tm30ReportStatus_data()
+{
+    QTest::addColumn<Data>("spectrum");
+    QTest::addColumn<QString>("exposure");
+    QTest::addColumn<Tm30::Status>("status");
+
+    const VisData nan(g_limitedVisSize, numeric_limits<double>::quiet_NaN());
+    const VisData cold = BlackBody::getViewLimited(800.0) | ranges::to<VisData>();
+    const VisData hot = BlackBody::getViewLimited(40000.0) | ranges::to<VisData>();
+    VisData faint = m_led1;
+    for (double &value : faint)
+        value *= 1e-30;
+
+    QTest::newRow("empty") << Data() << u"NORMAL"_s << Tm30::Status::NoCoverage;
+    QTest::newRow("starts at 400 nm") << nativeSpectrum(m_led1, 400, 780) << u"NORMAL"_s << Tm30::Status::NoCoverage;
+    QTest::newRow("ends at 770 nm") << nativeSpectrum(m_led1, 380, 770) << u"NORMAL"_s << Tm30::Status::NoCoverage;
+    QTest::newRow("zero") << nativeSpectrum(m_zero) << u"NORMAL"_s << Tm30::Status::NoSignal;
+    QTest::newRow("too faint for a chromaticity") << nativeSpectrum(faint) << u"NORMAL"_s << Tm30::Status::NoSignal;
+    QTest::newRow("NaN") << nativeSpectrum(nan) << u"NORMAL"_s << Tm30::Status::NotFinite;
+    QTest::newRow("underexposed") << nativeSpectrum(m_led1) << u"UNDER"_s << Tm30::Status::Underexposed;
+    QTest::newRow("saturated") << nativeSpectrum(m_led1) << u"OVER"_s << Tm30::Status::Saturated;
+    QTest::newRow("800 K") << nativeSpectrum(cold) << u"NORMAL"_s << Tm30::Status::CctOutOfRange;
+    QTest::newRow("40000 K") << nativeSpectrum(hot) << u"NORMAL"_s << Tm30::Status::CctOutOfRange;
+}
+
+void AlgorithmTests::tm30ReportStatus()
+{
+    QFETCH(Data, spectrum);
+    QFETCH(QString, exposure);
+    QFETCH(Tm30::Status, status);
+
+    SpdData measurement;
+    measurement.nativeSpd = spectrum;
+    measurement.exposureStatus = exposure;
+    const auto report = Tm30::report(measurement);
+    QCOMPARE(report.status, status);
+    QVERIFY(Tm30::reason(report.status) != nullptr);
+    QCOMPARE(report.details.rf, 0.0);
 }
 
 QTEST_APPLESS_MAIN(AlgorithmTests)

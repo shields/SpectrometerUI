@@ -34,6 +34,7 @@ set(MEASUREMENT_FILES
     Cri.cpp Cri.hpp
     CriData.cpp CriData.hpp
     Tm30.cpp Tm30.hpp
+    Tm30Report.cpp Tm30Report.hpp
     Tm30Data.cpp Tm30Data.hpp
     BlueLightHazardData.cpp BlueLightHazardData.hpp
     LuminousEfficiencyData.cpp LuminousEfficiencyData.hpp
@@ -259,6 +260,7 @@ if(BUILD_TESTS)
         tests/AlgorithmTests.cpp
         tests/AlgorithmTests.qrc
         Tm30.cpp
+        Tm30Report.cpp
         Cri.cpp
         Tm30Data.cpp
         CriData.cpp
