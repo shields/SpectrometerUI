@@ -18,10 +18,6 @@
 	<string>1.0</string>
 	<key>CFBundleDisplayName</key>
 	<string>SpectrometerUI</string>
-	<key>UIFileSharingEnabled</key>
-	<true/>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<true/>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations~ipad</key>

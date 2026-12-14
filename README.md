@@ -1,13 +1,9 @@
 Spectrometer UI
 ===============
 
-A small desktop application (C++23 and QML) providing a user interface for spectrometer measurements. The project can communicate with devices either via Qt's QSerialPort or directly through libusb. It computes TM-30 and CRI colour rendering metrics, among others.
+A native SwiftUI app for macOS and iPad that reads the Torch Bearer Y2 spectrometer over USB. It shows a live ANSI/IES TM-30 color rendition report and live light metrics, and saves full-resolution captures with the same report. A C++23 engine computes TM-30, CRI and the other metrics.
 
-The native SwiftUI app for macOS shows a live ANSI/IES TM-30 color rendition report and live light metrics for the Y2, and saves full-resolution captures with the same report. [Build and run on a Mac](#native-macos-app)
-
-The [experimental iPad port](ipad/README.md) adds direct USB support for the Torch Bearer Y2 and a shareable capture with a TM-30 report.
-
-![Screenshot](screenshots/screenshot.webp)
+This fork carries only the native app. The upstream project's Qt/QML desktop and Android app is not included.
 
 ## Native macOS app
 
@@ -24,45 +20,34 @@ Choose **Save capture…** to freeze the displayed reading for export while live
 
 ## Requirements
 
-- C++23 compiler
-- CMake >= 3.31
-- Qt 6.11 (QuickControls2, ShaderTools)
-- Ninja (recommended generator)
-- pkg-config and libusb-1.0 development package (if you intend to build with libusb)
+- Xcode 27 or later
+- CMake 3.31 or later
+- Ninja, for the test build
 
-## Default Release Build (Linux)
+`macos/build.sh` and `ipad/build.sh` download and verify the pinned Qt 6.12.1 kits that the engine still uses.
 
-These commands create a Release build in `build/release` (no tests):
+## Tests
 
-- Using Qt QSerialPort (default):
+The tests need the macOS Qt kit that `macos/build.sh` downloads. The algorithm tests compare TM-30, CRI and the light metrics against the Python `colour-science` package, which `uv` provides:
 
-```bash
-  cmake -B build/release -S . -G Ninja -DCMAKE_BUILD_TYPE=Release
-  cmake --build build/release
+```sh
+cmake -B build/ai-swift -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON \
+    -DCMAKE_PREFIX_PATH="$PWD/build/macos/qt/6.12.1/macos"
+cmake --build build/ai-swift
+uv run --no-project --with colour-science --with scipy ctest --test-dir build/ai-swift --output-on-failure
 ```
 
-- Using libusb:
-
-```bash
-  cmake -B build/release -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_QT_SERIAL_PORT=OFF
-  cmake --build build/release
-```
-
-## Notes
-- By default the project builds with QSerialPort support (CMake option `USE_QT_SERIAL_PORT` is `ON`). If you choose libusb, ensure `libusb-1.0` development files are installed and available to CMake/pkg-config.
-- Tests are not built by default. To build tests enable `-DBUILD_TESTS=ON` at configure time.
-- AddressSanitizer can be enabled at configure time with `-DUSE_ASAN=ON` (useful for memory debugging).
+`CaptureReplay` drives the Y2 protocol worker and the native session through a pseudo-terminal that plays a fake Y2, and checks the exported capture. AddressSanitizer is available with `-DUSE_ASAN=ON`.
 
 ## Supported Devices
 - Currently the only supported spectrometer is the Torchbearer device identified as "Y21B7W10034CCPD".
-- The application can also analyze spectral power distribution (SPD) data from CSV files without a connected spectrometer.
 
 ## Acknowledgements
 - The UI design is inspired by the [Flameeye](https://www.torchbearer.tech/support/download.html) software.
 - Special thanks to the [Torch-Bearer-Tools](https://github.com/ZoidTechnology/Torch-Bearer-Tools) project for reverse-engineering work on the communication protocol used by the Torchbearer device.
 
 ## Platform Status
-The program is intended to run on Android, desktop Linux, Windows, macOS. The codebase has not been compiled or validated on Windows or macOS yet.
+The app runs on macOS and on iPads with an M-series chip. The [iPad guide](ipad/README.md) covers its USB driver, signing and TestFlight.
 
 ## AI Contributions
 The following parts of the program were in large part written by AI and validated by comparing their outputs against the Python colour-science library:

@@ -6,7 +6,7 @@ version=6.12.1
 qt="$out/qt/$version/macos"
 cmake "-DQT_CACHE=$out/qt" "-DQT_VERSION=$version" \
     "-DQT_MANIFEST=$src/macos/qt-$version.sha256" -P "$src/cmake/DownloadQt.cmake"
-cmake -S "$src" -B "$out/app" -G Xcode -DBUILD_SWIFTUI=ON \
+cmake -S "$src" -B "$out/app" -G Xcode \
     "-DCMAKE_PREFIX_PATH=$qt" -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
 cmake --build "$out/app" --config Release --target SpectrometerUI
 app="$out/app/Release/SpectrometerUI.app"

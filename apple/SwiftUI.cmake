@@ -16,7 +16,7 @@ else()
     target_link_libraries(Y2Core PRIVATE Qt6::SerialPort)
 endif()
 
-if(APPLE)
+if(IOS OR CMAKE_GENERATOR STREQUAL "Xcode")
     enable_language(Swift)
     add_executable(SpectrometerUI MACOSX_BUNDLE apple/Instrument.swift apple/ReportGraphics.swift apple/ReportView.swift apple/SpectrometerApp.swift)
     target_link_libraries(SpectrometerUI PRIVATE Y2Core)

@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "TorchBearerWorker.hpp"
-#ifdef Q_OS_IOS
+#ifndef USE_QT_SERIAL_PORT
 # include "ipad/Y2Device.hpp"
-#elif !defined(USE_QT_SERIAL_PORT)
-# include "TorchBearerDevice.hpp"
 #endif
 
 class ReadException : public runtime_error
@@ -198,10 +196,8 @@ void TorchBearerWorker::run()
     }
     QSerialPort device(m_dev);
     device.setBaudRate(115200);
-#elif defined(Q_OS_IOS)
-    Y2Device device;
 #else
-    TorchBearerDevice device;
+    Y2Device device;
 #endif
 
     if (!device.open(QIODevice::ReadWrite))

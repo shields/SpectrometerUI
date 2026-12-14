@@ -18,30 +18,13 @@
 
 #ifndef ALGORITHM_TESTS
 
-# ifdef Y2_NATIVE_UI
-#  include <QMetaEnum>
-#  include <QDateTime>
-#  include <QVariant>
-# else
-#  include <QQmlApplicationEngine>
-
-#  include <QColorSpace>
-#  include <QStyleHints>
-#  include <QClipboard>
-
-#  include <QQuickWindow>
-#  include <QQuickStyle>
-# endif
+# include <QMetaEnum>
+# include <QDateTime>
+# include <QVariant>
 
 # ifdef USE_QT_SERIAL_PORT
 #  include <QSerialPortInfo>
 #  include <QSerialPort>
-# elif !defined(Q_OS_IOS)
-#  include <libusb.h>
-# endif
-
-# ifdef Q_OS_ANDROID
-#  include <QJniObject>
 # endif
 
 #else
@@ -77,11 +60,5 @@ struct XYZ
     double Y = 0.0;
     double Z = 0.0;
 };
-
-#else
-
-#ifndef Y2_NATIVE_UI
-#include <QtQml/qqmlregistration.h>
-#endif
 
 #endif
