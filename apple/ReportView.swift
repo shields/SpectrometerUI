@@ -530,12 +530,13 @@ struct MetricsBody: View {
     var body: some View {
         if regular {
             GeometryReader { geometry in
-                // The tiles do not shrink, so the height they need depends on the column count and text size.
-                ScrollView {
-                    content(columns: geometry.size.width >= 900 ? 5 : 3, chartHeight: nil)
-                        .frame(minHeight: max(geometry.size.height, minimumFittedHeight))
+                let columns = geometry.size.width >= 900 ? 5 : 3
+                // A scroll view lays its content out at its ideal height, which holds the chart at its minimum
+                // however tall the window is, so it is the fallback for when the tiles and that minimum do not fit.
+                ViewThatFits(in: .vertical) {
+                    content(columns: columns, chartHeight: nil)
+                    ScrollView { content(columns: columns, chartHeight: 200) }
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
         } else {
             ScrollView { content(columns: 2, chartHeight: 260) }

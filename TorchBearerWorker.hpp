@@ -66,6 +66,7 @@ private:
 
     bool synchronize(QIODevice &device);
     bool stopStreaming(QIODevice &device, StopReason reason);
+    void enableAutomaticExposure(QIODevice &device);
     void writeMessage(QIODevice &device, MessageType messageType, const QByteArrayView data = QByteArrayView());
     void xferMessage(QIODevice &device, MessageType messageType, const QByteArrayView data = QByteArrayView());
 
@@ -94,6 +95,7 @@ private:
     int m_damagedFrames = 0;
 
     bool m_openError = true;
+    bool m_automaticExposureAtStart = false;
 
     optional<ExposureMode> m_exposureMode;
 

@@ -45,7 +45,7 @@ While awaiting the grant, `ipad/build.sh --swiftui --archive --unsigned` checks 
 
 ## Read and save a measurement
 
-In the SwiftUI app, enable **Y2Driver** in iPad Settings under **Drivers**, and connect the Y2 directly by USB. The app starts reading when it opens and updates the Color Rendition and Metrics tabs with each reading. Tap a chart or the color vector graphic to see exact values; tap the same place again to hide them. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 was not connected when the app opened, or it stops with an error, tap **Resume** once it is connected. Tap **Save capture…** and choose a folder in Files. The app writes the selected reading and its report under `Captures/` in that folder.
+In the SwiftUI app, enable **Y2Driver** in iPad Settings under **Drivers**, and connect the Y2 directly by USB. The app starts reading when it opens, switches the Y2 to automatic exposure, and updates the Color Rendition and Metrics tabs with each reading. Tap a chart or the color vector graphic to see exact values; tap the same place again to hide them. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 was not connected when the app opened, or it stops with an error, tap **Resume** once it is connected. Tap **Save capture…** and choose a folder in Files. The app writes the selected reading and its report under `Captures/` in that folder.
 
 ### Qt app
 

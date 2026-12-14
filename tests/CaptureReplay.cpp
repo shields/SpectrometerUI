@@ -152,6 +152,7 @@ private slots:
             }
         };
         QSocketNotifier ready(fd, QSocketNotifier::Read);
+        uint8_t exposureMode = 0;
         bool streaming = streamingAtOpen;
         bool stopping = false;
         bool stopLost = false;
@@ -235,7 +236,11 @@ private slots:
                     case 8: payload = "Y21B7W10034CCPD"; break;
                     case 15: payload = QByteArray::fromHex("5401e803"); break;
                     case 13: payload = QByteArray::fromHex("30750000"); break;
-                    case 11: payload = QByteArray(1, 0); break;
+                    case 11: payload = QByteArray(1, char(exposureMode)); break;
+                    case 10:
+                        QCOMPARE(int(command.size()), 10);
+                        exposureMode = uint8_t(command[6]);
+                        break;
                     case 4:
                         if (lostStop && staleStream.isActive() && !stopLost)
                         {
@@ -257,6 +262,7 @@ private slots:
                         }
                         continue;
                     case 0x33:
+                        QCOMPARE(int(exposureMode), native ? 1 : 0);
                         streaming = true;
                         send(baseline.left(4));
                         QTimer::singleShot(10, &ready, [&] {
@@ -435,10 +441,12 @@ private slots:
         QCOMPARE(meta.value(u"exposure_ms"_s).toDouble(), 30.);
         const auto report = readFile(dir, u"report.html"_s);
         for (const auto *label : {"661 samples", "Rf", "Rg", "Color vector graphic", "Local chroma shift", "Local hue shift",
-                                  "Local color fidelity", "Rf,CES", "Relative power (equal luminance)", "manual", "NORMAL",
+                                  "Local color fidelity", "Rf,CES", "Relative power (equal luminance)", "NORMAL",
                                   "R1-R14", "Light metrics", "Illuminance (lx)", "Melanopic EDI (lx)", "PPFD"})
             QVERIFY2(report.contains(label), label);
         QVERIFY(report.contains(native ? "between 340 and 1000 nm" : "between 470 and 630 nm"));
+        QVERIFY(report.contains(native ? "automatic" : "manual"));
+        QCOMPARE(meta.value(u"exposure_mode"_s).toString(), native ? u"automatic"_s : u"manual"_s);
         QCOMPARE(report.count("<figure"), 7);
         QVERIFY(!report.contains("<script"));
         QVERIFY(!report.contains("http"));
@@ -608,6 +616,114 @@ private slots:
         QVERIFY2(blocked.elapsed() < 500, "Stopping waited for the worker's keep-alive query");
         QTRY_VERIFY_WITH_TIMEOUT(!worker, 12000);
         QVERIFY2(failure.contains(u"Timeout"_sv), qPrintable(failure));
+    }
+
+    void automaticExposure_data()
+    {
+        QTest::addColumn<int>("startMode");
+        QTest::addColumn<quint32>("startExposureUs");
+        QTest::addColumn<int>("refused");
+        QTest::addColumn<QByteArray>("expectedSettings");
+        QTest::addColumn<quint32>("expectedExposureUs");
+        QTest::addColumn<QString>("error");
+
+        const auto sets = [](const char *hex) { return QByteArray::fromHex(hex); };
+        QTest::newRow("manual") << 0 << 30000u << 0 << sets("0a") << 30000u << QString();
+        QTest::newRow("manual-too-long") << 0 << 3000000u << 0 << sets("0c0a") << 2000000u << QString();
+        QTest::newRow("manual-too-short") << 0 << 500u << 0 << sets("0c0a") << 1000u << QString();
+        QTest::newRow("automatic") << 1 << 30000u << 0 << sets("") << 30000u << QString();
+        QTest::newRow("automatic-too-short") << 1 << 500u << 0 << sets("0c0a") << 1000u << QString();
+        QTest::newRow("refuses-mode") << 0 << 30000u << 10 << sets("0a") << 30000u << u"did not switch to automatic exposure"_s;
+        QTest::newRow("refuses-exposure") << 0 << 500u << 12 << sets("0c") << 500u << u"did not accept an exposure time"_s;
+    }
+
+    void automaticExposure()
+    {
+        QFETCH(int, startMode);
+        QFETCH(quint32, startExposureUs);
+        QFETCH(int, refused);
+        QFETCH(QByteArray, expectedSettings);
+        QFETCH(quint32, expectedExposureUs);
+        QFETCH(QString, error);
+
+        FakePort pty;
+        openFakePort(pty);
+        if (QTest::currentTestFailed())
+            return;
+        const int fd = pty.fd;
+
+        QByteArray commands;
+        QByteArray settings;
+        bool started = false;
+        auto mode = uint8_t(startMode);
+        quint32 exposureUs = startExposureUs;
+        QSocketNotifier ready(fd, QSocketNotifier::Read);
+        QObject::connect(&ready, &QSocketNotifier::activated, &ready, [&] {
+            char bytes[256];
+            const auto n = ::read(fd, bytes, sizeof(bytes));
+            if (n <= 0)
+                return;
+            commands.append(bytes, n);
+            while (commands.size() >= 6 && commands.size() >= static_cast<uint8_t>(commands[2]))
+            {
+                const auto command = commands.left(static_cast<uint8_t>(commands[2]));
+                commands.remove(0, command.size());
+                const auto type = static_cast<uint8_t>(command[5]);
+                QByteArray payload;
+                switch (type)
+                {
+                    case 4: continue;
+                    case 8: payload = "Y21B7W10034CCPD"; break;
+                    case 15: payload = QByteArray::fromHex("5401e803"); break;
+                    case 10:
+                        if (refused != 10)
+                            mode = uint8_t(command[6]);
+                        break;
+                    case 11: payload = QByteArray(1, char(mode)); break;
+                    case 12:
+                        if (refused != 12)
+                            exposureUs = qFromLittleEndian<quint32>(command.constData() + 6);
+                        break;
+                    case 13:
+                        payload.resize(4);
+                        qToLittleEndian(exposureUs, payload.data());
+                        break;
+                    default: QFAIL("Unexpected device command");
+                }
+                if (started)
+                    QCOMPARE(int(type), 11);
+                else if (type == 10 || type == 12)
+                    settings.append(char(type));
+                const auto reply = response(char(type), payload);
+                QCOMPARE(::write(fd, reply.constData(), reply.size()), reply.size());
+            }
+        });
+
+        QString failure;
+        QPointer<TorchBearerWorker> worker = new TorchBearerWorker;
+        worker->setParam(u"device"_s, pty.name);
+        worker->setParam(u"autoexposure"_s, true);
+        QObject::connect(worker, &SpectrometerWorker::errorMesssage, &ready, [&](const QString &msg) { failure = msg; });
+        QObject::connect(worker, &SpectrometerWorker::newSpdData, &ready, [&](const shared_ptr<SpdData> &data) {
+            started = started || !data->deviceId.isEmpty();
+        });
+        worker->begin();
+        QTRY_VERIFY_WITH_TIMEOUT(started || !failure.isEmpty(), 12000);
+        QVERIFY2(started || !error.isEmpty(), qPrintable(failure));
+        QCOMPARE(settings.toHex(), expectedSettings.toHex());
+        QCOMPARE(exposureUs, expectedExposureUs);
+        if (error.isEmpty())
+        {
+            QVERIFY2(failure.isEmpty(), qPrintable(failure));
+            QCOMPARE(int(mode), 1);
+            worker->requestClose();
+        }
+        else
+        {
+            QVERIFY2(failure.contains(error), qPrintable(failure));
+            QVERIFY(!started);
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!worker, 12000);
     }
 
     void emptyPort()

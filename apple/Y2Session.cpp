@@ -95,6 +95,7 @@ Y2Session *y2_open(const char *port)
     auto worker = new TorchBearerWorker;
     session->worker = worker;
     worker->setParam(u"device"_s, QString::fromUtf8(port));
+    worker->setParam(u"autoexposure"_s, true);
     worker->setParam(u"running"_s, u"continuous"_s);
     QObject::connect(worker, &SpectrometerWorker::newSpdData, worker,
         [session](const shared_ptr<SpdData> &data) {

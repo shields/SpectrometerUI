@@ -84,6 +84,11 @@ bool TorchBearerWorker::setParam(const QString &key, const QVariant &value)
             m_openError = value.toBool();
             return true;
         }
+        else if (key == u"autoexposure"_sv)
+        {
+            m_automaticExposureAtStart = value.toBool();
+            return true;
+        }
         else if (key == u"min"_sv)
         {
             m_hintMinNm = value.toDouble();
@@ -247,6 +252,11 @@ void TorchBearerWorker::run()
             throw runtime_error("Unable to get exposure mode");
         }
 
+        if (m_automaticExposureAtStart)
+        {
+            enableAutomaticExposure(device);
+        }
+
         processSpd(Data());
 
         int singleMeasurementAttempts = 0;
@@ -395,6 +405,34 @@ bool TorchBearerWorker::synchronize(QIODevice &device)
     // Without the length byte the Y2 overruns a buffer and corrupts its wavelength range until it is power cycled.
     xferMessage(device, GET_DEVICE_ID, intToBa(static_cast<uint8_t>(0x18)));
     return true;
+}
+
+void TorchBearerWorker::enableAutomaticExposure(QIODevice &device)
+{
+    using enum TorchBearerWorker::MessageType;
+
+    // Automatic exposure that starts from an exposure time outside these bounds can hang the Y2.
+    const double start = clamp(m_exposure.time, m_minAllowedAutoExposure, m_maxAllowedAutoExposure);
+    const bool moves = start != m_exposure.time;
+    if (moves)
+    {
+        xferMessage(device, SET_EXPOSURE, intToBa(static_cast<int>(start * 1e3)));
+        xferMessage(device, GET_EXPOSURE);
+        if (m_exposure.time < m_minAllowedAutoExposure || m_exposure.time > m_maxAllowedAutoExposure)
+        {
+            throw runtime_error("The Y2 did not accept an exposure time that automatic exposure can start from");
+        }
+    }
+    // The mode read before a SET_EXPOSURE says nothing about the mode after it.
+    if (moves || m_exposureMode != ExposureMode::AUTOMATIC)
+    {
+        xferMessage(device, SET_EXPOSURE_MODE, intToBa(ExposureMode::AUTOMATIC));
+        xferMessage(device, GET_EXPOSURE_MODE);
+        if (m_exposureMode != ExposureMode::AUTOMATIC)
+        {
+            throw runtime_error("The Y2 did not switch to automatic exposure");
+        }
+    }
 }
 
 bool TorchBearerWorker::stopStreaming(QIODevice &device, StopReason reason)
