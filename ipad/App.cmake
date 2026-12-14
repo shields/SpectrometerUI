@@ -5,7 +5,10 @@ set(Y2_BUILD_NUMBER "1" CACHE STRING "iPad app build number")
 set(assets "${CMAKE_CURRENT_LIST_DIR}/Assets.xcassets")
 set_source_files_properties("${assets}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 target_sources(SpectrometerUI PRIVATE "${assets}")
+# Without this, Qt6::EntryPointPrivate starts a second UIApplication ahead of
+# SwiftUI's App.main and UIKit aborts at launch.
 set_target_properties(SpectrometerUI PROPERTIES
+    QT_NO_ENTRYPOINT TRUE
     MACOSX_BUNDLE_GUI_IDENTIFIER "${Y2_APP_ID}"
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_LIST_DIR}/Info.plist"
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${Y2_APP_ID}"
