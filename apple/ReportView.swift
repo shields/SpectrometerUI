@@ -200,7 +200,7 @@ private struct SampleBars: View {
         }
         .chartYScale(domain: 0...100)
         .chartXScale(domain: 0...100)
-        .chartXAxis { AxisMarks(values: [1, 25, 50, 75, 99]) }
+        .chartXAxis(.hidden)
         .chartXAxisLabel("CES 1–99")
         .chartYAxisLabel("Rf,CES")
         .chartSelection($selected) { proxy, x in
