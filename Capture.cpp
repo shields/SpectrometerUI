@@ -141,7 +141,7 @@ QString svgSpd(const Tm30::Report &report)
             "<text transform='translate(12 %2) rotate(-90)' font-size='12' text-anchor='middle'>Relative power (equal luminance)</text>"_s
         .arg(num((left + right) / 2, 0), num((top + bottom) / 2, 0));
     QString reference, test;
-    for (int i = 0; i < d.test.size(); ++i)
+    for (size_t i = 0; i < d.test.size(); ++i)
     {
         reference += point(sx(380 + i), sy(d.reference[i]));
         test += point(sx(380 + i), sy(d.test[i]));
@@ -276,7 +276,7 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const Metri
     page += u"<h3>Spectral irradiance</h3><svg viewBox='0 0 600 150' width='600' role='img' aria-label='Full measured spectrum'>"
             "<polyline points='%1' fill='none' stroke='#17669d' stroke-width='1.5'/></svg>"
             "<p>%2–%3 nm · %4 samples · peak %5 W m⁻² nm⁻¹</p>"_s
-        .arg(points).arg(spd.first().first).arg(spd.last().first).arg(spd.size()).arg(peak);
+        .arg(points).arg(spd.front().first).arg(spd.back().first).arg(spd.size()).arg(peak);
 
     page += u"<footer>Color rendition is calculated with the ANSI/IES TM-30-18 method and CIE 13.3. Colors are for orientation only.</footer></body></html>"_s;
     return page;
@@ -287,7 +287,7 @@ QString html(const SpdData &measurement, const Tm30::Report &report, const Metri
 QString Capture::save(const SpdData &measurement, const QString &documents, const Tm30::Report *supplied)
 {
     const auto &spd = measurement.nativeSpd;
-    if (spd.isEmpty())
+    if (spd.empty())
         throw runtime_error("Only a live reading from a Y2 spectrometer can be saved as a capture");
     if (documents.isEmpty())
         throw runtime_error("A Documents folder is required to save a capture");
@@ -302,11 +302,11 @@ QString Capture::save(const SpdData &measurement, const QString &documents, cons
     QByteArray csv = "wavelength_nm,spectral_irradiance_W_m-2_nm-1\n";
     QString points;
     const double peak = ranges::max_element(spd, {}, &Entry::second)->second;
-    const double range = spd.last().first - spd.first().first;
+    const double range = spd.back().first - spd.front().first;
     for (const auto &[nm, value] : spd)
     {
         csv += QByteArray::number(nm, 'g', 17) + "," + QByteArray::number(value, 'g', 17) + "\n";
-        points += point(range > 0 ? 5 + 590 * (nm - spd.first().first) / range : 5, peak > 0 ? 145 - 140 * value / peak : 145);
+        points += point(range > 0 ? 5 + 590 * (nm - spd.front().first) / range : 5, peak > 0 ? 145 - 140 * value / peak : 145);
     }
     writeFile(staging, u"spectrum.csv"_s, csv);
     if (!measurement.deviceFrame.isEmpty())
@@ -318,9 +318,9 @@ QString Capture::save(const SpdData &measurement, const QString &documents, cons
         {u"exposure_ms"_s, measurement.exposureMs > 0 ? QJsonValue(round(measurement.exposureMs * 1000) / 1000) : QJsonValue()},
         {u"exposure_mode"_s, measurement.exposureMode},
         {u"exposure_status"_s, measurement.exposureStatus},
-        {u"samples"_s, spd.size()},
-        {u"first_nm"_s, spd.first().first},
-        {u"last_nm"_s, spd.last().first}
+        {u"samples"_s, qsizetype(spd.size())},
+        {u"first_nm"_s, spd.front().first},
+        {u"last_nm"_s, spd.back().first}
     };
     const Tm30::Report computed = supplied ? Tm30::Report() : Tm30::report(measurement);
     const Tm30::Report &report = supplied ? *supplied : computed;
@@ -338,7 +338,7 @@ QString Capture::save(const SpdData &measurement, const QString &documents, cons
         tm30.insert(u"cri_r"_s, criR);
     }
     metadata.insert(u"tm30"_s, tm30);
-    const auto metrics = Metrics::report(measurement);
+    const auto metrics = Metrics::report(measurement, measurement);
     QJsonObject light{{u"status"_s, QString::fromLatin1(statusName(metrics.status))}};
     if (metrics.status == Metrics::Status::Ok)
     {

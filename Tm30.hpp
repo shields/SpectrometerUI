@@ -3,9 +3,7 @@
 
 #pragma once
 
-#include "Headers.hpp"
-
-class SpdData;
+#include "Analysis.hpp"
 
 namespace Tm30 {
 
@@ -34,7 +32,7 @@ struct Details
 
 optional<Details> analyze(const VisData &testSpd, double cct);
 
-void compute(SpdData &spdData, const VisData &testSpd);
+void compute(Analysis &analysis, const VisData &testSpd);
 
 Rgb binColor(int bin);
 const array<Rgb, SAMPLE_COUNT> &sampleColors();

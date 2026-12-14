@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "Headers.hpp"
+#include "Core.hpp"
 
 namespace CieXyz1964TenDegData {
 

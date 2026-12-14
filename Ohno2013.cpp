@@ -59,20 +59,14 @@ static vector<LocusEntry> buildLocusTable()
 
 static vector<LocusEntry> g_locusTable;
 
-static thread g_locusTableInitThr = thread([] {
+static jthread g_locusTableInitThr([] {
     g_locusTable = buildLocusTable();
-});
-static optional g_locusTableInitThrJoin = qScopeGuard([] {
-    if (g_locusTableInitThr.joinable())
-    {
-        g_locusTableInitThr.join();
-    }
 });
 static once_flag g_locusTableReady;
 
 pair<double, double> computeCCT(const VisData &spd)
 {
-    call_once(g_locusTableReady, [] { g_locusTableInitThrJoin.reset(); });
+    call_once(g_locusTableReady, [] { g_locusTableInitThr.join(); });
 
     const auto &table = g_locusTable;
     if (table.size() < 3)
@@ -81,19 +75,19 @@ pair<double, double> computeCCT(const VisData &spd)
     }
 
     const XYZ xyz = CieXyz1931TwoDegData::getXyzFromSpdLimited(spd);
-    if (qFuzzyIsNull(xyz.X) && qFuzzyIsNull(xyz.Y) && qFuzzyIsNull(xyz.Z))
+    if (nearZero(xyz.X) && nearZero(xyz.Y) && nearZero(xyz.Z))
     {
         return {0.0, 0.0};
     }
 
     const UV1960 uv = xyzToUV1960(xyz);
-    const qsizetype N = static_cast<qsizetype>(table.size());
+    const size_t N = table.size();
 
     // Find the nearest locus sample.
     double minDist = numeric_limits<double>::max();
-    qsizetype minIdx = 0;
+    size_t minIdx = 0;
 
-    for (qsizetype i = 0; i < N; ++i)
+    for (size_t i = 0; i < N; ++i)
     {
         const double du = uv.u - table[i].uv.u;
         const double dv = uv.v - table[i].uv.v;
@@ -106,7 +100,7 @@ pair<double, double> computeCCT(const VisData &spd)
     }
 
     // Keep neighbors available for interpolation.
-    minIdx = clamp<qsizetype>(minIdx, 1, N - 2);
+    minIdx = clamp<size_t>(minIdx, 1, N - 2);
 
     const auto &prev = table[minIdx - 1];
     const auto &curr = table[minIdx];
@@ -117,7 +111,7 @@ pair<double, double> computeCCT(const VisData &spd)
     const double dNext = hypot(uv.u - next.uv.u, uv.v - next.uv.v);
 
     const double l = hypot(next.uv.u - prev.uv.u, next.uv.v - prev.uv.v);
-    if (qFuzzyIsNull(l))
+    if (nearZero(l))
     {
         return {0.0, 0.0};
     }
@@ -130,13 +124,13 @@ pair<double, double> computeCCT(const VisData &spd)
     const double DuvT = sqrt(max(0.0, dPrev * dPrev - x * x)) * sign;
 
     const double X = (next.T - curr.T) * (prev.T - next.T) * (curr.T - prev.T);
-    if (qFuzzyIsNull(X))
+    if (nearZero(X))
     {
         return {Tt, DuvT};
     }
 
     const double a = (prev.T * (dNext - dCurr) + curr.T * (dPrev - dNext) + next.T * (dCurr - dPrev)) / X;
-    if (qFuzzyIsNull(a))
+    if (nearZero(a))
     {
         return {Tt, DuvT};
     }

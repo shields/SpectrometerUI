@@ -1,8 +1,6 @@
 #pragma once
 
-#include "Headers.hpp"
-
-struct SpdData;
+#include "Analysis.hpp"
 
 namespace Metrics {
 
@@ -18,7 +16,7 @@ enum class Status
 
 // Ok for a reading that comes with no exposure report, such as a spectrum file; a spectrometer
 // reading must report a normal exposure.
-Status exposure(const SpdData &measurement);
+Status exposure(const Measurement &measurement);
 
 // Every value is finite when status is Ok. The values describe measurement.spd, which runs from
 // minNm to maxNm and is narrower than measurement.nativeSpd when a wavelength range was chosen for
@@ -48,8 +46,8 @@ struct Report
     double ppfd = 0.0;
 };
 
-Report report(const SpdData &measurement);
+Report report(const Measurement &measurement, const Analysis &analysis);
 // Advice for an exposure problem depends on whether the spectrometer adjusts its exposure itself.
-const char *reason(Status status, const SpdData &measurement);
+const char *reason(Status status, const Measurement &measurement);
 
 }

@@ -9,7 +9,7 @@ namespace Helpers {
 UV1960 xyzToUV1960(const XYZ &xyz)
 {
     const double denom = xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z;
-    if (qFuzzyIsNull(denom))
+    if (nearZero(denom))
     {
         return {0.0, 0.0};
     }
@@ -22,7 +22,7 @@ double dominantWavelength(const XYZ &xyz)
     constexpr double yw = 1.0 / 3.0;
 
     const double sum = xyz.X + xyz.Y + xyz.Z;
-    if (qFuzzyIsNull(sum))
+    if (nearZero(sum))
     {
         return 0.0;
     }
@@ -37,7 +37,7 @@ double dominantWavelength(const XYZ &xyz)
     for (auto [wavelength, locus] : CieXyz1931TwoDegData::dataWithWavelength())
     {
         const double locusSum = locus.X + locus.Y + locus.Z;
-        if (qFuzzyIsNull(locusSum))
+        if (nearZero(locusSum))
         {
             continue;
         }

@@ -2,8 +2,6 @@
 
 #include "Tm30.hpp"
 
-struct SpdData;
-
 namespace Tm30 {
 
 constexpr int CRI_SAMPLE_COUNT = 14;
@@ -35,8 +33,8 @@ struct Report
     Details details;
 };
 
-Report report(const SpdData &measurement);
-const char *reason(Status status, const SpdData &measurement);
+Report report(const Measurement &measurement);
+const char *reason(Status status, const Measurement &measurement);
 
 // The CIE 13.3 test color samples TCS01 to TCS14 under D65, in sRGB.
 const array<Rgb, CRI_SAMPLE_COUNT> &criSampleColors();

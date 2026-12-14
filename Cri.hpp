@@ -3,12 +3,10 @@
 
 #pragma once
 
-#include "Headers.hpp"
-
-class SpdData;
+#include "Analysis.hpp"
 
 namespace Cri {
 
-void compute(SpdData &spdData, const VisData &testSpd);
+void compute(Analysis &analysis, const VisData &testSpd);
 
 }

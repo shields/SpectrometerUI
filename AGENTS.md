@@ -2,7 +2,7 @@
 
 ## Architecture
 - A native SwiftUI app for macOS and iPad (`apple/`), with a USBDriverKit extension for the iPad (`ipad/driver/`).
-- The measurement engine is C++23 in the repository root. It is built as the static library `Y2Core` (`apple/SwiftUI.cmake`), which uses Qt 6 Core, and Qt SerialPort on macOS. The Swift code reaches it through the C API in `apple/Y2Session.h`.
+- The measurement engine is C++23 in the repository root, in two static libraries. `ColorCore` (`CMakeLists.txt`) is the color science: TM-30, CRI, CCT, the light metrics and the spectral data tables. It is plain C++ and neither includes nor links Qt. `Y2Core` (`apple/SwiftUI.cmake`) is the Y2 protocol, the capture export and the session; it links `ColorCore` and uses Qt 6 Core, and Qt SerialPort on macOS. The Swift code reaches the engine through the C API in `apple/Y2Session.h`.
 - CMake (3.31 or later) generates the Xcode projects.
 
 ## Build
@@ -10,9 +10,10 @@
 - iPad app: `ipad/build.sh --unsigned`, or signed with `Y2_TEAM` and `Y2_APP_ID` set. See `ipad/README.md`.
 
 ## Code conventions
-- **Strings:** `QT_NO_CAST_FROM_ASCII` is enforced in the engine. Wrap C strings passed to Qt APIs with `u"text"_s` or `QString::fromUtf8`.
-- **Concatenation:** `QT_USE_QSTRINGBUILDER` is enabled, so use `+`, never `%`. Never assign a QStringBuilder expression to `auto`; assign it to `QString`.
-- **`Headers.hpp`** includes the common Qt and std headers and declares `using namespace Qt::StringLiterals;` and `using namespace std;` for every engine file.
+- **Strings:** `QT_NO_CAST_FROM_ASCII` is enforced in `Y2Core`. Wrap C strings passed to Qt APIs with `u"text"_s` or `QString::fromUtf8`.
+- **Concatenation:** `QT_USE_QSTRINGBUILDER` is enabled in `Y2Core`, so use `+`, never `%`. Never assign a QStringBuilder expression to `auto`; assign it to `QString`.
+- **`Core.hpp`** includes the common std headers, declares `using namespace std;` and defines the shared types for every engine file. `ColorCore` files include it and no Qt header.
+- **`Headers.hpp`** includes `Core.hpp` and the common Qt headers and declares `using namespace Qt::StringLiterals;` for `Y2Core` files.
 - **Warnings:** `-Wsign-compare` is enabled; match signed and unsigned types in comparisons.
 - **Swift:** Swift 6 with strict concurrency.
 

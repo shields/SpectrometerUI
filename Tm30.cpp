@@ -3,7 +3,6 @@
 
 #include "Tm30.hpp"
 #include "Tm30Data.hpp"
-#include "SpdData.hpp"
 #include "CieXyz1931TwoDegData.hpp"
 #include "CieXyz1964TenDegData.hpp"
 #include "CieDIlluminantData.hpp"
@@ -87,7 +86,7 @@ static VisData referenceIlluminant(double CCT)
         // Linear blend: m=0 at 4000K, m=1 at 5000K
         const double m = (CCT - 4000.0) / 1000.0;
         VisData result(g_limitedVisSize);
-        for (qsizetype i = 0; i < g_limitedVisSize; ++i)
+        for (ptrdiff_t i = 0; i < g_limitedVisSize; ++i)
             result[i] = (1.0 - m) * planckian[i] + m * daylight[i];
         return result;
     }
@@ -379,7 +378,7 @@ optional<Details> analyze(const VisData &testSpd, double CCT)
 
     const double Y_test = computeY_10deg(testSpd);
     const double Y_ref = computeY_10deg(refSpd);
-    if (Y_test <= 0.0 || Q_UNLIKELY(Y_ref <= 0.0))
+    if (Y_test <= 0.0 || Y_ref <= 0.0)
     {
         return nullopt;
     }
@@ -390,7 +389,7 @@ optional<Details> analyze(const VisData &testSpd, double CCT)
     Details details;
     VisData &testNorm = details.test;
     testNorm.resize(g_limitedVisSize);
-    for (qsizetype i = 0; i < g_limitedVisSize; ++i)
+    for (ptrdiff_t i = 0; i < g_limitedVisSize; ++i)
     {
         testNorm[i] = testSpd[i] * k_test;
     }
@@ -485,19 +484,19 @@ optional<Details> analyze(const VisData &testSpd, double CCT)
     return details;
 }
 
-void compute(SpdData &spdData, const VisData &testSpd)
+void compute(Analysis &analysis, const VisData &testSpd)
 {
-    const auto details = analyze(testSpd, spdData.cct);
+    const auto details = analyze(testSpd, analysis.cct);
     if (!details)
     {
         return;
     }
 
-    spdData.tm30Rf = details->rf;
-    spdData.tm30Rg = details->rg;
-    spdData.tm30Rfi.assign(details->rfHj.cbegin(), details->rfHj.cend());
-    spdData.tm30TestBins = details->testAverages;
-    spdData.tm30ReferenceBins = details->referenceAverages;
+    analysis.tm30Rf = details->rf;
+    analysis.tm30Rg = details->rg;
+    analysis.tm30Rfi.assign(details->rfHj.cbegin(), details->rfHj.cend());
+    analysis.tm30TestBins = details->testAverages;
+    analysis.tm30ReferenceBins = details->referenceAverages;
 }
 
 Rgb binColor(int bin)

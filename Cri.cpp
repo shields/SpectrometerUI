@@ -4,7 +4,6 @@
 #include "Cri.hpp"
 #include <numeric>
 #include "CriData.hpp"
-#include "SpdData.hpp"
 #include "CieXyz1931TwoDegData.hpp"
 #include "CieDIlluminantData.hpp"
 #include "BlackBody.hpp"
@@ -168,7 +167,7 @@ static WUV toWUV(double Y, UV uv, UV white)
 }
 
 // CRI (CIE 1995): compute Ri/Ra using Robertson CCT, von Kries adaptation and W*U*V* ΔE
-void compute(SpdData &spdData, const VisData &testSpd)
+void compute(Analysis &analysis, const VisData &testSpd)
 {
     // XYZ of test source and get CCT
     const XYZ xyzTest = CieXyz1931TwoDegData::getXyzFromSpdLimited(testSpd);
@@ -241,11 +240,11 @@ void compute(SpdData &spdData, const VisData &testSpd)
         const double dE = sqrt(dU * dU + dV * dV + dW * dW);
 
         // Ri = 100 - 4.6 * dE (CIE 13.3-1995)
-        spdData.R.push_back(100.0 - 4.6 * dE);
+        analysis.R.push_back(100.0 - 4.6 * dE);
     }
 
     // Ra = mean of R1–R8
-    spdData.Ra = accumulate(spdData.R.cbegin(), spdData.R.cbegin() + 8, 0.0) / 8.0;
+    analysis.Ra = accumulate(analysis.R.cbegin(), analysis.R.cbegin() + 8, 0.0) / 8.0;
 }
 
 }

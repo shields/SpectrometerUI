@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "Headers.hpp"
+#include "Core.hpp"
 
 namespace CieXyz1931TwoDegData {
 
@@ -28,7 +28,7 @@ static inline auto dataLimitedWithWavelength()
 static XYZ getXyzFromSpd(auto &&spd)
 {
     XYZ xyz;
-    Q_ASSERT(spd.size() == data.size());
+    assert(spd.size() == data.size());
     for (auto [irradiance, cieXYZ] : views::zip(as_const(spd), data))
     {
         xyz.X += irradiance * cieXYZ.X;
@@ -40,7 +40,7 @@ static XYZ getXyzFromSpd(auto &&spd)
 static XYZ getXyzFromSpdLimited(auto &&spd)
 {
     XYZ xyz;
-    Q_ASSERT(spd.size() == g_limitedVisSize);
+    assert(ssize(spd) == g_limitedVisSize);
     for (auto [irradiance, cieXYZ] : views::zip(as_const(spd), dataLimited()))
     {
         xyz.X += irradiance * cieXYZ.X;

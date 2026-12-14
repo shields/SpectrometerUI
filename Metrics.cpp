@@ -1,6 +1,5 @@
 #include "Metrics.hpp"
 #include "CieXyz1931TwoDegData.hpp"
-#include "SpdData.hpp"
 
 namespace Metrics {
 
@@ -18,61 +17,61 @@ double angleFromEqualEnergy(const XYZ &xyz)
 // Helpers::dominantWavelength gives a purple the nearest end of the spectrum locus, so a
 // chromaticity between the lines from the equal-energy white to the two ends has no dominant
 // wavelength.
-bool isPurple(const SpdData &measurement)
+bool isPurple(const Analysis &analysis)
 {
     const auto &locus = CieXyz1931TwoDegData::data;
     const double violet = angleFromEqualEnergy(locus.front());
     const double red = angleFromEqualEnergy(locus.back());
-    const double angle = angleFromEqualEnergy(XYZ{measurement.X, measurement.Y, measurement.Z});
+    const double angle = angleFromEqualEnergy(XYZ{analysis.X, analysis.Y, analysis.Z});
     return angle > violet && angle < red;
 }
 
 double integrate(const Data &spd)
 {
     double sum = 0.0;
-    for (qsizetype i = 1; i < spd.size(); ++i)
+    for (size_t i = 1; i < spd.size(); ++i)
         sum += (spd[i].first - spd[i - 1].first) * (spd[i].second + spd[i - 1].second) / 2.0;
     return sum;
 }
 
-Status evaluate(const SpdData &measurement, Report &report)
+Status evaluate(const Measurement &measurement, const Analysis &analysis, Report &report)
 {
     if (const auto status = exposure(measurement); status != Status::Ok)
         return status;
     if (measurement.spd.size() < 2)
         return Status::NoSignal;
-    if (!isfinite(measurement.lux) || !isfinite(measurement.sumXYZ))
+    if (!isfinite(analysis.lux) || !isfinite(analysis.sumXYZ))
         return Status::NotFinite;
-    // SpectrometerWorker::processSpd leaves the chromaticity, the dominant wavelength and the ratios to
+    // analyze leaves the chromaticity, the dominant wavelength and the ratios to
     // the illuminance at 0 when the value it would divide by is this small.
-    const auto negligible = [](double value) { return !(value > 0.0) || qFuzzyIsNull(value); };
-    if (negligible(measurement.lux) || negligible(measurement.sumXYZ))
+    const auto negligible = [](double value) { return !(value > 0.0) || nearZero(value); };
+    if (negligible(analysis.lux) || negligible(analysis.sumXYZ))
         return Status::NoSignal;
 
-    const double X = measurement.X, Y = measurement.Y, Z = measurement.Z;
+    const double X = analysis.X, Y = analysis.Y, Z = analysis.Z;
     const double denominator = X + 15.0 * Y + 3.0 * Z;
-    report.illuminance = measurement.lux;
+    report.illuminance = analysis.lux;
     report.irradiance = integrate(measurement.spd);
     report.minNm = measurement.minNm;
     report.maxNm = measurement.maxNm;
-    report.x = measurement.x;
-    report.y = measurement.y;
+    report.x = analysis.x;
+    report.y = analysis.y;
     report.u = 4.0 * X / denominator;
     report.v = 9.0 * Y / denominator;
-    if (measurement.cct >= minimumCct && measurement.cct <= maximumCct)
+    if (analysis.cct >= minimumCct && analysis.cct <= maximumCct)
     {
-        report.cct = measurement.cct;
-        report.duv = measurement.duv;
+        report.cct = analysis.cct;
+        report.duv = analysis.duv;
     }
-    report.peakWavelength = measurement.peakWavelength;
-    report.dominantWavelength = isPurple(measurement) ? 0.0 : measurement.dominantWavelength;
-    report.spRatio = measurement.spRatio;
-    report.melanopicEdi = measurement.melanopicLux;
-    report.melanopicDer = measurement.mder;
-    report.blueLightHazard = measurement.eb;
-    report.blueLightEfficacy = measurement.eb / measurement.lux;
-    report.par = measurement.par;
-    report.ppfd = measurement.ppfd;
+    report.peakWavelength = analysis.peakWavelength;
+    report.dominantWavelength = isPurple(analysis) ? 0.0 : analysis.dominantWavelength;
+    report.spRatio = analysis.spRatio;
+    report.melanopicEdi = analysis.melanopicLux;
+    report.melanopicDer = analysis.mder;
+    report.blueLightHazard = analysis.eb;
+    report.blueLightEfficacy = analysis.eb / analysis.lux;
+    report.par = analysis.par;
+    report.ppfd = analysis.ppfd;
 
     const bool finite = ranges::all_of(
         array{report.irradiance, report.minNm, report.maxNm, report.x, report.y, report.u, report.v, report.cct,
@@ -84,31 +83,32 @@ Status evaluate(const SpdData &measurement, Report &report)
 
 }
 
-Status exposure(const SpdData &measurement)
+Status exposure(const Measurement &measurement)
 {
-    if (measurement.deviceFrame.isEmpty() && measurement.exposureStatus.isEmpty())
+    const auto &info = measurement.exposure;
+    if (!info.fromDevice && info.status == ExposureStatus::Absent)
         return Status::Ok;
-    if (measurement.exposureStatus == u"UNDER"_s)
+    if (info.status == ExposureStatus::Under)
         return Status::Underexposed;
-    if (measurement.exposureStatus == u"OVER"_s)
+    if (info.status == ExposureStatus::Over)
         return Status::Saturated;
-    if (measurement.exposureStatus != u"NORMAL"_s)
+    if (info.status != ExposureStatus::Normal)
         return Status::ExposureUnknown;
     return Status::Ok;
 }
 
-Report report(const SpdData &measurement)
+Report report(const Measurement &measurement, const Analysis &analysis)
 {
     Report result;
-    result.status = evaluate(measurement, result);
+    result.status = evaluate(measurement, analysis, result);
     if (result.status != Status::Ok)
         result = Report{.status = result.status};
     return result;
 }
 
-const char *reason(Status status, const SpdData &measurement)
+const char *reason(Status status, const Measurement &measurement)
 {
-    const bool automatic = measurement.exposureMode == u"automatic"_s;
+    const bool automatic = measurement.exposure.mode == ExposureMode::Automatic;
     switch (status)
     {
         case Status::Ok:

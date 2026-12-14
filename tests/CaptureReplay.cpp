@@ -314,11 +314,11 @@ private slots:
                     QVERIFY(array);
                 QCOMPARE(tm30.cri_r[8], tm30.r9);
                 SpdData rebuilt;
-                rebuilt.exposureStatus = u"NORMAL"_s;
+                rebuilt.setExposure({}, {}, u"NORMAL"_s);
                 for (size_t i = 0; i < info.count; ++i)
                 {
                     const auto sample = y2_sample(selected.get(), i);
-                    rebuilt.nativeSpd.append({sample.wavelength, sample.irradiance});
+                    rebuilt.nativeSpd.push_back({sample.wavelength, sample.irradiance});
                 }
                 const auto direct = Tm30::report(rebuilt);
                 QCOMPARE(direct.status, Tm30::Status::Ok);
@@ -331,7 +331,7 @@ private slots:
                 QCOMPARE(metrics.status, int(Y2_METRICS_OK));
                 QVERIFY(metrics.reason == nullptr);
                 double irradiance = 0.0;
-                for (qsizetype i = 1; i < rebuilt.nativeSpd.size(); ++i)
+                for (size_t i = 1; i < rebuilt.nativeSpd.size(); ++i)
                     irradiance += (rebuilt.nativeSpd[i].first - rebuilt.nativeSpd[i - 1].first)
                         * (rebuilt.nativeSpd[i].second + rebuilt.nativeSpd[i - 1].second) / 2.0;
                 QVERIFY(qAbs(metrics.irradiance - irradiance) <= 1e-12 * irradiance);
@@ -394,11 +394,11 @@ private slots:
             QObject::connect(worker, &SpectrometerWorker::newSpdData, &ready, [&](const shared_ptr<SpdData> &data) {
                 if (data->deviceId.isEmpty())
                     return;
-                if (data->nativeSpd.isEmpty())
+                if (data->nativeSpd.empty())
                     worker->setParam(u"running"_s, u"continuous"_s);
                 else if (++received == 2)
                 {
-                    QCOMPARE(data->spd.size(), 161);
+                    QCOMPARE(int(data->spd.size()), 161);
                     capture = Capture::save(*data, output.path());
                     worker->setParam(u"running"_s, QVariant());
                     send(actual);
@@ -469,10 +469,10 @@ private slots:
         QVERIFY(output.isValid());
         SpdData measurement;
         measurement.deviceId = u"Y2 <test>"_s;
-        measurement.exposureStatus = u"NORMAL"_s;
+        measurement.setExposure({}, {}, u"NORMAL"_s);
         measurement.date = QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5), QTimeZone::utc());
         for (int nm = 340; nm <= 1000; ++nm)
-            measurement.nativeSpd.append({nm, 0.0});
+            measurement.nativeSpd.push_back({nm, 0.0});
         const auto capture = Capture::save(measurement, output.path());
         const QDir dir(output.filePath(u"Captures/"_s + capture));
         const auto report = QString::fromUtf8(readFile(dir, u"report.html"_s));

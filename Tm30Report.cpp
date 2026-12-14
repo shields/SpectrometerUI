@@ -2,7 +2,6 @@
 #include "CieXyz1931TwoDegData.hpp"
 #include "DataSeqIterp.hpp"
 #include "Ohno2013.hpp"
-#include "SpdData.hpp"
 #include "Cri.hpp"
 #include "CriData.hpp"
 #include "Metrics.hpp"
@@ -31,10 +30,10 @@ bool allFinite(const ranges::range auto &values)
     return ranges::all_of(values, [](const auto &value) { return finite(value); });
 }
 
-Status evaluate(const SpdData &measurement, Report &report)
+Status evaluate(const Measurement &measurement, Report &report)
 {
     const auto &spd = measurement.nativeSpd;
-    if (spd.isEmpty() || spd.first().first > 380.0 || spd.last().first < 780.0)
+    if (spd.empty() || spd.front().first > 380.0 || spd.back().first < 780.0)
         return Status::NoCoverage;
     switch (Metrics::exposure(measurement))
     {
@@ -51,7 +50,7 @@ Status evaluate(const SpdData &measurement, Report &report)
     VisData visible;
     DataSeqIterp sample(spd);
     for (int nm = 380; nm <= 780; ++nm)
-        visible.append(sample.get(nm));
+        visible.push_back(sample.get(nm));
     if (!allFinite(visible))
         return Status::NotFinite;
     if (ranges::none_of(visible, [](double value) { return value > 0.0; }))
@@ -77,7 +76,7 @@ Status evaluate(const SpdData &measurement, Report &report)
     report.u = 4.0 * xyz.X / denominator;
     report.v = 9.0 * xyz.Y / denominator;
 
-    SpdData cri;
+    Analysis cri;
     Cri::compute(cri, visible);
     if (cri.R.size() != 15)
         return Status::NotFinite;
@@ -97,7 +96,7 @@ Status evaluate(const SpdData &measurement, Report &report)
 
 }
 
-Report report(const SpdData &measurement)
+Report report(const Measurement &measurement)
 {
     Report result;
     result.status = evaluate(measurement, result);
@@ -106,7 +105,7 @@ Report report(const SpdData &measurement)
     return result;
 }
 
-const char *reason(Status status, const SpdData &measurement)
+const char *reason(Status status, const Measurement &measurement)
 {
     switch (status)
     {
@@ -138,11 +137,11 @@ const array<Rgb, CRI_SAMPLE_COUNT> &criSampleColors()
         {
             Data reflectance;
             for (int i = 0; i < CriData::TCS_N; ++i)
-                reflectance.append({380.0 + 5.0 * i, CriData::TCS[sample][i]});
+                reflectance.push_back({380.0 + 5.0 * i, CriData::TCS[sample][i]});
             VisData resampled;
             DataSeqIterp interpolate(reflectance);
             for (int nm = 380; nm <= 780; ++nm)
-                resampled.append(interpolate.get(nm));
+                resampled.push_back(interpolate.get(nm));
             result[sample] = surfaceColor(resampled);
         }
         return result;

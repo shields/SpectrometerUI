@@ -221,12 +221,10 @@ void TorchBearerWorker::run()
             throw runtime_error("Unable to get the device ID");
         }
 
-#if defined(Q_OS_IOS) || defined(Y2_NATIVE_UI)
         if (!m_deviceId.startsWith(u"Y2"_sv))
         {
             throw runtime_error("The connected serial device did not identify as a Y2 spectrometer");
         }
-#endif
         xferMessage(device, GET_RANGE);
         if (m_minNm <= 0.0 || m_maxNm < m_minNm)
         {
@@ -731,7 +729,7 @@ optional<TorchBearerWorker::Message> TorchBearerWorker::parseMessage(MessageType
                 for (qsizetype i = 0; i < count; ++i)
                 {
                     const auto encoded = qFromLittleEndian<uint16_t>(data.data() + spectrumInfoSize + 2 * i);
-                    spectrum.data.emplaceBack(m_minNm + i, (encoded ^ (i < count / 2 ? keyA : keyB)) / scale);
+                    spectrum.data.emplace_back(m_minNm + i, (encoded ^ (i < count / 2 ? keyA : keyB)) / scale);
                 }
             }
             break;

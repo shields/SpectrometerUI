@@ -13,14 +13,10 @@ set(CMAKE_AUTORCC ON)
 option(BUILD_TESTS "Build tests" OFF)
 option(USE_ASAN "Use Address Sanitizer" OFF)
 
-set(MEASUREMENT_FILES
-    Headers.hpp
+set(COLOR_CORE_FILES
+    Core.hpp
+    Analysis.hpp Analysis.cpp
     BlackBody.hpp BlackBody.cpp
-    Exposure.hpp
-    SpdData.hpp
-    Capture.hpp Capture.cpp
-    SpectrometerWorker.hpp SpectrometerWorker.cpp
-    TorchBearerWorker.hpp TorchBearerWorker.cpp
     DataSeqIterp.hpp
     Cri.cpp Cri.hpp
     CriData.cpp CriData.hpp
@@ -42,10 +38,26 @@ set(MEASUREMENT_FILES
     CMF10deg.inc
 )
 
+set(MEASUREMENT_FILES
+    Headers.hpp
+    Exposure.hpp
+    SpdData.hpp
+    Capture.hpp Capture.cpp
+    SpectrometerWorker.hpp SpectrometerWorker.cpp
+    TorchBearerWorker.hpp TorchBearerWorker.cpp
+)
+
 if(USE_ASAN)
     add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fsanitize=address;-fno-omit-frame-pointer>")
     add_link_options(-fsanitize=address)
 endif()
+
+find_package(Threads REQUIRED)
+add_library(ColorCore STATIC ${COLOR_CORE_FILES})
+target_include_directories(ColorCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ColorCore PRIVATE -Wsign-compare)
+target_link_libraries(ColorCore PUBLIC Threads::Threads)
+set_target_properties(ColorCore PROPERTIES AUTOMOC OFF AUTORCC OFF XCODE_ATTRIBUTE_SKIP_INSTALL YES)
 
 include(apple/SwiftUI.cmake)
 
@@ -58,22 +70,10 @@ if(BUILD_TESTS)
         tests/AlgorithmTests.hpp
         tests/AlgorithmTests.cpp
         tests/AlgorithmTests.qrc
-        Tm30.cpp
-        Tm30Report.cpp
-        Metrics.cpp
-        Cri.cpp
-        Tm30Data.cpp
-        CriData.cpp
-        BlackBody.cpp
-        CieXyz1931TwoDegData.cpp
-        CieXyz1964TenDegData.cpp
-        CieDIlluminantData.cpp
-        Ohno2013.cpp
-        Helpers.cpp
     )
     target_precompile_headers(AlgorithmTests PRIVATE Headers.hpp)
     target_include_directories(AlgorithmTests PRIVATE ${CMAKE_SOURCE_DIR})
-    target_link_libraries(AlgorithmTests PRIVATE Qt6::Test)
+    target_link_libraries(AlgorithmTests PRIVATE ColorCore Qt6::Test)
     target_compile_definitions(AlgorithmTests
         PRIVATE
             ALGORITHM_TESTS

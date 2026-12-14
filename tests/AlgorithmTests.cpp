@@ -45,30 +45,30 @@ static bool loadSpectrumCsv(const QString &path, int valueColumn, VisData &out)
         if (!ok)
             return false;
 
-        samples.append(Entry{wavelength, value});
+        samples.push_back(Entry{wavelength, value});
     }
 
     if (samples.size() < 2)
         return false;
 
-    if (samples.first().first > 380.0)
+    if (samples.front().first > 380.0)
     {
         const auto [wl0, val0] = samples[0];
         const auto [wl1, val1] = samples[1];
         const double slope = (val1 - val0) / (wl1 - wl0);
-        samples.prepend(Entry{380.0, val0 + slope * (380.0 - wl0)});
+        samples.insert(samples.begin(), Entry{380.0, val0 + slope * (380.0 - wl0)});
     }
-    if (samples.last().first < 780.0)
+    if (samples.back().first < 780.0)
     {
         const auto [wl0, val0] = samples[samples.size() - 2];
-        const auto [wl1, val1] = samples.last();
+        const auto [wl1, val1] = samples.back();
         const double slope = (val1 - val0) / (wl1 - wl0);
-        samples.append(Entry{780.0, val1 + slope * (780.0 - wl1)});
+        samples.push_back(Entry{780.0, val1 + slope * (780.0 - wl1)});
     }
 
     out.resize(g_limitedVisSize);
     DataSeqIterp dsi(samples);
-    for (int nm = 380; nm < 380 + g_limitedVisSize; ++nm)
+    for (int nm = 380; nm < 380 + int(g_limitedVisSize); ++nm)
     {
         out[nm - 380] = dsi.get(nm);
     }
@@ -122,7 +122,7 @@ static bool referenceCctDuvFromSpectrum(const VisData &spd, double &cct, double 
 {
     QString csv;
     csv.reserve(spd.size() * 16);
-    for (qsizetype i = 0; i < spd.size(); ++i)
+    for (size_t i = 0; i < spd.size(); ++i)
     {
         csv += QString::number(380 + i);
         csv += u","_s;
@@ -184,11 +184,11 @@ static bool referenceDominantWavelength(const XYZ &xyz, double &wavelength)
     return ok;
 }
 
-static bool referenceCri(const VisData &spd, double &ra, QVarLengthArray<double, 15> &rValues)
+static bool referenceCri(const VisData &spd, double &ra, vector<double> &rValues)
 {
     QString csv;
     csv.reserve(spd.size() * 16);
-    for (qsizetype i = 0; i < spd.size(); ++i)
+    for (size_t i = 0; i < spd.size(); ++i)
     {
         csv += QString::number(380 + i);
         csv += u","_s;
@@ -249,7 +249,7 @@ static optional<Tm30Reference> referenceTm30(const VisData &spd)
 {
     QString csv;
     csv.reserve(spd.size() * 16);
-    for (qsizetype i = 0; i < spd.size(); ++i)
+    for (size_t i = 0; i < spd.size(); ++i)
     {
         csv += QString::number(380 + i);
         csv += u","_s;
@@ -276,7 +276,7 @@ static optional<Tm30Reference> referenceTm30(const VisData &spd)
     if (parts.size() != 4 + 3 * Tm30::BIN_COUNT + 2 * Tm30::SAMPLE_COUNT + 4 * Tm30::BIN_COUNT)
         return nullopt;
 
-    qsizetype next = 0;
+    ptrdiff_t next = 0;
     bool ok = true;
     auto take = [&] {
         bool parsed = false;
@@ -485,7 +485,7 @@ void AlgorithmTests::cieDSeries()
 
     const auto sd = CieDIlluminantData::getSpd(cct);
     QCOMPARE(sd.size(), g_limitedVisSize);
-    for (qsizetype i = 0; i < sd.size(); ++i)
+    for (size_t i = 0; i < sd.size(); ++i)
         COMPARE_NEAR(sd[i], expected[i], 1e-6);
 }
 
@@ -520,7 +520,7 @@ void AlgorithmTests::criGenerated()
     const VisData spd = generatedSpectrum(spectrumKind, cct);
 
     double expectedRa = 0.0;
-    QVarLengthArray<double, 15> expectedRi;
+    vector<double> expectedRi;
     QVERIFY2(referenceCri(spd, expectedRa, expectedRi), qPrintable(u"python CRI reference failed"_s));
 
     SpdData spdData;
@@ -529,7 +529,7 @@ void AlgorithmTests::criGenerated()
 
     COMPARE_NEAR(spdData.Ra, expectedRa, 0.5);
     QCOMPARE(spdData.R.size(), 15);
-    for (qsizetype i = 0; i < expectedRi.size(); ++i)
+    for (size_t i = 0; i < expectedRi.size(); ++i)
         COMPARE_NEAR(spdData.R[i], expectedRi[i], 0.1);
 }
 
@@ -540,7 +540,7 @@ void AlgorithmTests::cri()
     QVERIFY2(spd != nullptr, qPrintable(u"unknown sample"_s));
 
     double expectedRa = 0.0;
-    QVarLengthArray<double, 15> expectedRi;
+    vector<double> expectedRi;
     QVERIFY2(referenceCri(*spd, expectedRa, expectedRi), qPrintable(u"python CRI reference failed"_s));
 
     SpdData spdData;
@@ -549,7 +549,7 @@ void AlgorithmTests::cri()
 
     COMPARE_NEAR(spdData.Ra, expectedRa, 0.5);
     QCOMPARE(spdData.R.size(), 15);
-    for (qsizetype i = 0; i < expectedRi.size(); ++i)
+    for (size_t i = 0; i < expectedRi.size(); ++i)
         COMPARE_NEAR(spdData.R[i], expectedRi[i], 0.1);
 }
 
@@ -557,7 +557,7 @@ static Data nativeSpectrum(const VisData &spd, int firstNm = 380, int lastNm = 7
 {
     Data data;
     for (int nm = firstNm; nm <= lastNm; ++nm)
-        data.append({double(nm), spd.value(nm - 380, spd.isEmpty() ? 0.0 : spd.last())});
+        data.push_back({double(nm), size_t(nm - 380) < spd.size() ? spd[nm - 380] : spd.empty() ? 0.0 : spd.back()});
     return data;
 }
 
@@ -663,7 +663,7 @@ void AlgorithmTests::tm30Report()
 {
     SpdData measurement;
     measurement.nativeSpd = nativeSpectrum(m_led1, 340, 1000);
-    measurement.exposureStatus = u"NORMAL"_s;
+    measurement.setExposure({}, {}, u"NORMAL"_s);
     const auto report = Tm30::report(measurement);
     QCOMPARE(report.status, Tm30::Status::Ok);
     QVERIFY(Tm30::reason(report.status, measurement) == nullptr);
@@ -687,8 +687,8 @@ void AlgorithmTests::tm30Report()
     COMPARE_NEAR(report.x, xyz.X / (xyz.X + xyz.Y + xyz.Z), 1e-12);
     COMPARE_NEAR(report.u, 4.0 * xyz.X / (xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z), 1e-12);
     COMPARE_NEAR(report.v, 9.0 * xyz.Y / (xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z), 1e-12);
-    QCOMPARE(report.details.test.size(), g_limitedVisSize);
-    QCOMPARE(report.details.reference.size(), g_limitedVisSize);
+    QCOMPARE(ptrdiff_t(report.details.test.size()), g_limitedVisSize);
+    QCOMPARE(ptrdiff_t(report.details.reference.size()), g_limitedVisSize);
 
     SpdData file;
     file.nativeSpd = nativeSpectrum(m_led1);
@@ -741,8 +741,7 @@ void AlgorithmTests::tm30ReportStatus()
 
     SpdData measurement;
     measurement.nativeSpd = spectrum;
-    measurement.exposureStatus = exposure;
-    measurement.deviceFrame = frame;
+    measurement.setExposure(frame, {}, exposure);
     const auto report = Tm30::report(measurement);
     QCOMPARE(report.status, status);
     QVERIFY(Tm30::reason(report.status, measurement) != nullptr);
@@ -790,12 +789,16 @@ static SpdData metricsMeasurement(const VisData &spd)
     return measurement;
 }
 
+static Metrics::Report reportOf(const SpdData &measurement)
+{
+    return Metrics::report(measurement, measurement);
+}
+
 void AlgorithmTests::metricsReport()
 {
     auto measurement = metricsMeasurement(m_led1);
-    measurement.exposureStatus = u"NORMAL"_s;
-    measurement.deviceFrame = "frame";
-    auto report = Metrics::report(measurement);
+    measurement.setExposure("frame", {}, u"NORMAL"_s);
+    auto report = Metrics::report(measurement, measurement);
     QCOMPARE(report.status, Metrics::Status::Ok);
     QVERIFY(Metrics::reason(report.status, measurement) == nullptr);
     QCOMPARE(report.illuminance, measurement.lux);
@@ -810,32 +813,32 @@ void AlgorithmTests::metricsReport()
     COMPARE_NEAR(report.v, 9.0 * measurement.Y / denominator, 1e-12);
 
     const VisData flat(g_limitedVisSize, 0.5);
-    report = Metrics::report(metricsMeasurement(flat));
+    report = reportOf(metricsMeasurement(flat));
     QCOMPARE(report.status, Metrics::Status::Ok);
     COMPARE_NEAR(report.irradiance, 200.0, 1e-9);
 
     VisData purple(g_limitedVisSize, 0.0);
     purple[420 - 380] = 1.0;
     purple[680 - 380] = 3.0;
-    report = Metrics::report(metricsMeasurement(purple));
+    report = reportOf(metricsMeasurement(purple));
     QCOMPARE(report.status, Metrics::Status::Ok);
     QCOMPARE(report.dominantWavelength, 0.0);
 
     VisData tinted = BlackBody::getViewLimited(3000.0) | ranges::to<VisData>();
     tinted[530 - 380] += 40.0 * ranges::max(tinted);
     const auto far = metricsMeasurement(tinted);
-    report = Metrics::report(far);
+    report = Metrics::report(far, far);
     QVERIFY2(far.duv > 0.05 && far.cct > 1000.0 && far.cct < 25000.0, qPrintable(u"%1 K, Duv %2"_s.arg(far.cct).arg(far.duv)));
     QCOMPARE(report.cct, far.cct);
     QCOMPARE(report.duv, far.duv);
 
     VisData green(g_limitedVisSize, 0.0);
     green[530 - 380] = 1.0;
-    report = Metrics::report(metricsMeasurement(green));
+    report = reportOf(metricsMeasurement(green));
     COMPARE_NEAR(report.dominantWavelength, 530.0, 1.0);
 
     const VisData warm = BlackBody::getViewLimited(800.0) | ranges::to<VisData>();
-    report = Metrics::report(metricsMeasurement(warm));
+    report = reportOf(metricsMeasurement(warm));
     QCOMPARE(report.status, Metrics::Status::Ok);
     QCOMPARE(report.cct, 0.0);
 }
@@ -843,11 +846,11 @@ void AlgorithmTests::metricsReport()
 void AlgorithmTests::exposureReasons()
 {
     SpdData measurement;
-    measurement.exposureMode = u"automatic"_s;
+    measurement.exposure.mode = ExposureMode::Automatic;
     for (const auto status : {Metrics::Status::Underexposed, Metrics::Status::Saturated})
         QVERIFY(QString::fromUtf8(Metrics::reason(status, measurement)).contains(u"while automatic exposure adjusts"_s));
     QVERIFY(QString::fromUtf8(Tm30::reason(Tm30::Status::Saturated, measurement)).contains(u"while automatic exposure adjusts"_s));
-    measurement.exposureMode = u"manual"_s;
+    measurement.exposure.mode = ExposureMode::Manual;
     for (const auto status : {Metrics::Status::Underexposed, Metrics::Status::Saturated})
         QVERIFY(QString::fromUtf8(Metrics::reason(status, measurement)).contains(u"manual exposure"_s));
 }
@@ -882,9 +885,8 @@ void AlgorithmTests::metricsStatus()
     for (double &value : spd)
         value *= scale;
     auto measurement = metricsMeasurement(spd);
-    measurement.exposureStatus = exposure;
-    measurement.deviceFrame = frame;
-    const auto report = Metrics::report(measurement);
+    measurement.setExposure(frame, {}, exposure);
+    const auto report = Metrics::report(measurement, measurement);
     QCOMPARE(report.status, status);
     QCOMPARE(Metrics::reason(report.status, measurement) == nullptr, status == Metrics::Status::Ok);
     if (status != Metrics::Status::Ok)
