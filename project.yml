@@ -1,0 +1,112 @@
+# XcodeGen spec for Crumpets.xcodeproj, which is committed. Regenerate it with
+# `make project` after changing this file. The team ID lives in the gitignored
+# Config/Signing.local.xcconfig.
+name: Crumpets
+options:
+  bundleIdPrefix: dev.msrl
+  deploymentTarget:
+    iOS: "18.0"
+    macOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    # The Y2 module imports the C++23 colour-science core, so every client needs
+    # C++ interoperability and parses the core's headers as C++23.
+    SWIFT_OBJC_INTEROP_MODE: objcxx
+    CLANG_CXX_LANGUAGE_STANDARD: c++2b
+    OTHER_SWIFT_FLAGS: $(inherited) -Xcc -std=c++2b
+    MARKETING_VERSION: "0.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  CrumpetsKit:
+    path: CrumpetsKit
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+targets:
+  CrumpetsiPad:
+    type: application
+    platform: iOS
+    sources:
+      - path: Crumpets
+        excludes:
+          - "**/.claude"
+      - path: ipad/Assets.xcassets
+    dependencies:
+      - package: CrumpetsKit
+        product: Y2
+      - target: Y2Driver
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: Crumpets
+        PRODUCT_BUNDLE_IDENTIFIER: dev.msrl.crumpets
+        INFOPLIST_FILE: ipad/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ipad/App.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "2"
+  CrumpetsMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Crumpets
+        excludes:
+          - "**/.claude"
+    dependencies:
+      - package: CrumpetsKit
+        product: Y2
+    settings:
+      base:
+        PRODUCT_NAME: Crumpets
+        PRODUCT_BUNDLE_IDENTIFIER: dev.msrl.crumpets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+  Y2Driver:
+    type: driver-extension
+    platform: iOS
+    sources:
+      - path: ipad/driver/Y2Driver.iig
+        group: ipad/driver
+      - path: ipad/driver/Y2Driver.cpp
+        group: ipad/driver
+      - path: ipad/driver/Y2Client.iig
+        group: ipad/driver
+      - path: ipad/driver/Y2Client.cpp
+        group: ipad/driver
+      - path: ipad/Transfer.hpp
+        group: ipad
+    settings:
+      base:
+        SDKROOT: driverkit
+        DRIVERKIT_DEPLOYMENT_TARGET: "22.0"
+        ARCHS: arm64
+        PRODUCT_NAME: Y2Driver
+        PRODUCT_BUNDLE_IDENTIFIER: dev.msrl.crumpets.driver
+        INFOPLIST_FILE: ipad/driver/Info.plist
+        OTHER_LDFLAGS: [-framework, DriverKit, -framework, USBDriverKit]
+        # An archive that installs the driver beside the app is not an app archive, and cannot go to TestFlight.
+        SKIP_INSTALL: YES
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: ipad/driver/DriverDebug.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: ipad/driver/Driver.entitlements
+schemes:
+  CrumpetsiPad:
+    build:
+      targets:
+        CrumpetsiPad: all
+  CrumpetsMac:
+    build:
+      targets:
+        CrumpetsMac: all

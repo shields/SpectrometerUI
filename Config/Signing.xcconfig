@@ -1,0 +1,5 @@
+// The team ID is kept out of git: put `DEVELOPMENT_TEAM = <your team ID>` in
+// the gitignored Signing.local.xcconfig beside this file.
+CODE_SIGN_STYLE = Automatic
+
+#include? "Signing.local.xcconfig"

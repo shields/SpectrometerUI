@@ -20,7 +20,7 @@ public struct DeviceCandidate: Sendable, Hashable, Identifiable {
 }
 
 public enum Discovery {
-    static let driverMissingText = "Connect the Y2 and enable its driver in Settings → General → Drivers."
+    static let driverMissingText = "Connect the Y2 and turn on its driver in Settings → Apps → Crumpets."
 
     /// Lists the Y2 candidates now present, in a stable order.
     public static func candidates() -> [DeviceCandidate] {

@@ -1,0 +1,646 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0F769EBF4E573C791F77FD91 /* ReportGraphics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2F36BE369B318A3F42F5F12 /* ReportGraphics.swift */; };
+		0FDBF71F961AB3D2743AC46A /* Instrument.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2FE40379E89086FC90A2A79 /* Instrument.swift */; };
+		1303AB1C13820D1380294AB2 /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B6B0B111B177EEB8ACB157 /* ReportView.swift */; };
+		19504A6C722EA260AF7BDAB0 /* Instrument.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2FE40379E89086FC90A2A79 /* Instrument.swift */; };
+		2711C6CD87B9A97395A88E79 /* CrumpetsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0667540F69CFC27E85AB10A1 /* CrumpetsApp.swift */; };
+		513ACC1AD2DD6D193CA995BF /* Y2Driver.iig in Sources */ = {isa = PBXBuildFile; fileRef = F1B644E0FB2AC3B3897E35D6 /* Y2Driver.iig */; };
+		53AEF189C2A7199077B3D46E /* Y2Driver.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0D156A13C9D765EA90ECC9B5 /* Y2Driver.cpp */; };
+		807F8334C63A98C9AB33DAD9 /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B6B0B111B177EEB8ACB157 /* ReportView.swift */; };
+		8E04C21EFEECB1C8C1FF34FD /* CrumpetsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0667540F69CFC27E85AB10A1 /* CrumpetsApp.swift */; };
+		9D3E431415C1823DAF0649D6 /* Y2 in Frameworks */ = {isa = PBXBuildFile; productRef = 4ACB54BD6575D65B957CFC65 /* Y2 */; };
+		B23DF7EC5ACA026F15DF6F55 /* Y2Client.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1033FCE4A33F78A109FF482D /* Y2Client.cpp */; };
+		C8CA6FADF4040B65C7A1D4C6 /* Y2Client.iig in Sources */ = {isa = PBXBuildFile; fileRef = 33E5A98E961FFE7641C698F2 /* Y2Client.iig */; };
+		EE782C5542B21ABE86853337 /* Y2Driver.dext in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = F2175C96B900FFA9837C7E56 /* Y2Driver.dext */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EFEDBF3CE814081DA2C97387 /* Y2 in Frameworks */ = {isa = PBXBuildFile; productRef = 933F466FE16103D326CDF010 /* Y2 */; };
+		F5C253FC4871D5330F724D0C /* ReportGraphics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2F36BE369B318A3F42F5F12 /* ReportGraphics.swift */; };
+		FB8BE367D5E25AFB540FBCF1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 86758C8257C04EE671CEFE82 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8BF3C5693E206408AE4EF063 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D8E3D593BA42C66905504AE1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A945B2C07F91498CC7C8F977;
+			remoteInfo = Y2Driver;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		FBA47947E77A5CB76C35EADE /* Embed System Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(SYSTEM_EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				EE782C5542B21ABE86853337 /* Y2Driver.dext in Embed System Extensions */,
+			);
+			name = "Embed System Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0667540F69CFC27E85AB10A1 /* CrumpetsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrumpetsApp.swift; sourceTree = "<group>"; };
+		0D156A13C9D765EA90ECC9B5 /* Y2Driver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Y2Driver.cpp; sourceTree = "<group>"; };
+		1033FCE4A33F78A109FF482D /* Y2Client.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Y2Client.cpp; sourceTree = "<group>"; };
+		33E5A98E961FFE7641C698F2 /* Y2Client.iig */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.iig; path = Y2Client.iig; sourceTree = "<group>"; };
+		5356F5F14CBF93FC9E4131DE /* CrumpetsKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CrumpetsKit; path = CrumpetsKit; sourceTree = SOURCE_ROOT; };
+		86758C8257C04EE671CEFE82 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A0B6B0B111B177EEB8ACB157 /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
+		A2FE40379E89086FC90A2A79 /* Instrument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument.swift; sourceTree = "<group>"; };
+		B062A21E7BF588220766D777 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		B668EF0DB317960150C95DD1 /* Transfer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Transfer.hpp; sourceTree = "<group>"; };
+		C7430DF2A556DD330D372EA7 /* CrumpetsMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CrumpetsMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D2F36BE369B318A3F42F5F12 /* ReportGraphics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportGraphics.swift; sourceTree = "<group>"; };
+		F1B644E0FB2AC3B3897E35D6 /* Y2Driver.iig */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.iig; path = Y2Driver.iig; sourceTree = "<group>"; };
+		F2175C96B900FFA9837C7E56 /* Y2Driver.dext */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.driver-extension"; path = Y2Driver.dext; sourceTree = BUILT_PRODUCTS_DIR; };
+		F4D4627A1323E1EB345745E1 /* CrumpetsiPad.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CrumpetsiPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		ACCF6C07F112D77B360DEAE5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFEDBF3CE814081DA2C97387 /* Y2 in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DC0B5AF5AAC6590F24CB94FA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9D3E431415C1823DAF0649D6 /* Y2 in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		221843ECE60BAE1DF7ACC4B2 /* Crumpets */ = {
+			isa = PBXGroup;
+			children = (
+				0667540F69CFC27E85AB10A1 /* CrumpetsApp.swift */,
+				A2FE40379E89086FC90A2A79 /* Instrument.swift */,
+				D2F36BE369B318A3F42F5F12 /* ReportGraphics.swift */,
+				A0B6B0B111B177EEB8ACB157 /* ReportView.swift */,
+			);
+			path = Crumpets;
+			sourceTree = "<group>";
+		};
+		4CD0A78B26092A159070FA24 /* driver */ = {
+			isa = PBXGroup;
+			children = (
+				1033FCE4A33F78A109FF482D /* Y2Client.cpp */,
+				33E5A98E961FFE7641C698F2 /* Y2Client.iig */,
+				0D156A13C9D765EA90ECC9B5 /* Y2Driver.cpp */,
+				F1B644E0FB2AC3B3897E35D6 /* Y2Driver.iig */,
+			);
+			path = driver;
+			sourceTree = "<group>";
+		};
+		6044504AAA61D281DAC39A91 = {
+			isa = PBXGroup;
+			children = (
+				E0892EF36C8355B3D6FE835F /* Config */,
+				221843ECE60BAE1DF7ACC4B2 /* Crumpets */,
+				F6263334B61CB30375519843 /* ipad */,
+				ACEF9BD52392EED344A7BE49 /* Packages */,
+				E3E6F7523B08307FCEB35E47 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		ACEF9BD52392EED344A7BE49 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				5356F5F14CBF93FC9E4131DE /* CrumpetsKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		E0892EF36C8355B3D6FE835F /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				B062A21E7BF588220766D777 /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		E3E6F7523B08307FCEB35E47 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F4D4627A1323E1EB345745E1 /* CrumpetsiPad.app */,
+				C7430DF2A556DD330D372EA7 /* CrumpetsMac.app */,
+				F2175C96B900FFA9837C7E56 /* Y2Driver.dext */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F6263334B61CB30375519843 /* ipad */ = {
+			isa = PBXGroup;
+			children = (
+				4CD0A78B26092A159070FA24 /* driver */,
+				86758C8257C04EE671CEFE82 /* Assets.xcassets */,
+				B668EF0DB317960150C95DD1 /* Transfer.hpp */,
+			);
+			path = ipad;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A945B2C07F91498CC7C8F977 /* Y2Driver */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A9CC858AB187A60D6C016F8E /* Build configuration list for PBXNativeTarget "Y2Driver" */;
+			buildPhases = (
+				F8E25D98246CFA937CC3E07E /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Y2Driver;
+			packageProductDependencies = (
+			);
+			productName = Y2Driver;
+			productReference = F2175C96B900FFA9837C7E56 /* Y2Driver.dext */;
+			productType = "com.apple.product-type.driver-extension";
+		};
+		E2330578ADC90D934F52D941 /* CrumpetsiPad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9B2E03F4B4062C1605D314A5 /* Build configuration list for PBXNativeTarget "CrumpetsiPad" */;
+			buildPhases = (
+				9EC15C2178288D7C84BDD9D0 /* Sources */,
+				7E00CA94CD5D720275B407A9 /* Resources */,
+				DC0B5AF5AAC6590F24CB94FA /* Frameworks */,
+				FBA47947E77A5CB76C35EADE /* Embed System Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5496FC8E502ABA5DEDB9924B /* PBXTargetDependency */,
+			);
+			name = CrumpetsiPad;
+			packageProductDependencies = (
+				4ACB54BD6575D65B957CFC65 /* Y2 */,
+			);
+			productName = CrumpetsiPad;
+			productReference = F4D4627A1323E1EB345745E1 /* CrumpetsiPad.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EF6381C532F8E68270506297 /* CrumpetsMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CFF68D11DA2A9EE7AEDB75B5 /* Build configuration list for PBXNativeTarget "CrumpetsMac" */;
+			buildPhases = (
+				E52352725912F93DEE5AF475 /* Sources */,
+				ACCF6C07F112D77B360DEAE5 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CrumpetsMac;
+			packageProductDependencies = (
+				933F466FE16103D326CDF010 /* Y2 */,
+			);
+			productName = CrumpetsMac;
+			productReference = C7430DF2A556DD330D372EA7 /* CrumpetsMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D8E3D593BA42C66905504AE1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A945B2C07F91498CC7C8F977 = {
+						ProvisioningStyle = Automatic;
+					};
+					E2330578ADC90D934F52D941 = {
+						ProvisioningStyle = Automatic;
+					};
+					EF6381C532F8E68270506297 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 878F5F542F520A51977237CE /* Build configuration list for PBXProject "Crumpets" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6044504AAA61D281DAC39A91;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				632018CDC86BE96483D1FC77 /* XCLocalSwiftPackageReference "CrumpetsKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E3E6F7523B08307FCEB35E47 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E2330578ADC90D934F52D941 /* CrumpetsiPad */,
+				EF6381C532F8E68270506297 /* CrumpetsMac */,
+				A945B2C07F91498CC7C8F977 /* Y2Driver */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7E00CA94CD5D720275B407A9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FB8BE367D5E25AFB540FBCF1 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9EC15C2178288D7C84BDD9D0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8E04C21EFEECB1C8C1FF34FD /* CrumpetsApp.swift in Sources */,
+				19504A6C722EA260AF7BDAB0 /* Instrument.swift in Sources */,
+				0F769EBF4E573C791F77FD91 /* ReportGraphics.swift in Sources */,
+				807F8334C63A98C9AB33DAD9 /* ReportView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E52352725912F93DEE5AF475 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2711C6CD87B9A97395A88E79 /* CrumpetsApp.swift in Sources */,
+				0FDBF71F961AB3D2743AC46A /* Instrument.swift in Sources */,
+				F5C253FC4871D5330F724D0C /* ReportGraphics.swift in Sources */,
+				1303AB1C13820D1380294AB2 /* ReportView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F8E25D98246CFA937CC3E07E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B23DF7EC5ACA026F15DF6F55 /* Y2Client.cpp in Sources */,
+				C8CA6FADF4040B65C7A1D4C6 /* Y2Client.iig in Sources */,
+				53AEF189C2A7199077B3D46E /* Y2Driver.cpp in Sources */,
+				513ACC1AD2DD6D193CA995BF /* Y2Driver.iig in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5496FC8E502ABA5DEDB9924B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A945B2C07F91498CC7C8F977 /* Y2Driver */;
+			targetProxy = 8BF3C5693E206408AE4EF063 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2B01C7AA3575613240789860 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ipad/App.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ipad/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets;
+				PRODUCT_NAME = Crumpets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+		316AF0C9414D9CA9C5D3A6D5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B062A21E7BF588220766D777 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++2b";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xcc -std=c++2b";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OBJC_INTEROP_MODE = objcxx;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		5E28BF18BDEF7FF8FBD7B68F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = ipad/driver/Driver.entitlements;
+				DRIVERKIT_DEPLOYMENT_TARGET = 22.0;
+				INFOPLIST_FILE = ipad/driver/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					DriverKit,
+					"-framework",
+					USBDriverKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets.driver;
+				PRODUCT_NAME = Y2Driver;
+				SDKROOT = driverkit;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		6EA819A57D6F667F0F408C1B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets;
+				PRODUCT_NAME = Crumpets;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		E944BB05CA6E73D3E92851B2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ipad/App.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ipad/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets;
+				PRODUCT_NAME = Crumpets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		ECF35A199CFB47FAB6917165 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets;
+				PRODUCT_NAME = Crumpets;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		F577AD59F0D00FCF9F2A34DA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B062A21E7BF588220766D777 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++2b";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xcc -std=c++2b";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OBJC_INTEROP_MODE = objcxx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		FB6D3729D242E610A6D9089E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = ipad/driver/DriverDebug.entitlements;
+				DRIVERKIT_DEPLOYMENT_TARGET = 22.0;
+				INFOPLIST_FILE = ipad/driver/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					DriverKit,
+					"-framework",
+					USBDriverKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets.driver;
+				PRODUCT_NAME = Y2Driver;
+				SDKROOT = driverkit;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		878F5F542F520A51977237CE /* Build configuration list for PBXProject "Crumpets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F577AD59F0D00FCF9F2A34DA /* Debug */,
+				316AF0C9414D9CA9C5D3A6D5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9B2E03F4B4062C1605D314A5 /* Build configuration list for PBXNativeTarget "CrumpetsiPad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E944BB05CA6E73D3E92851B2 /* Debug */,
+				2B01C7AA3575613240789860 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A9CC858AB187A60D6C016F8E /* Build configuration list for PBXNativeTarget "Y2Driver" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FB6D3729D242E610A6D9089E /* Debug */,
+				5E28BF18BDEF7FF8FBD7B68F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CFF68D11DA2A9EE7AEDB75B5 /* Build configuration list for PBXNativeTarget "CrumpetsMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ECF35A199CFB47FAB6917165 /* Debug */,
+				6EA819A57D6F667F0F408C1B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		632018CDC86BE96483D1FC77 /* XCLocalSwiftPackageReference "CrumpetsKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = CrumpetsKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		4ACB54BD6575D65B957CFC65 /* Y2 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Y2;
+		};
+		933F466FE16103D326CDF010 /* Y2 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Y2;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D8E3D593BA42C66905504AE1 /* Project object */;
+}

@@ -1,0 +1,150 @@
+import Foundation
+import Observation
+import SwiftUI
+import Y2
+
+extension Color {
+    init(_ rgb: RGB) {
+        self.init(.sRGB, red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255)
+    }
+}
+
+@MainActor @Observable final class Instrument {
+    enum State {
+        case disconnected
+        case connecting
+        case live
+        case stopping
+    }
+
+    private var session: Session?
+    private var candidates: [DeviceCandidate] = []
+    private var failedPorts: [String]?
+    private var chosenPort: String?
+    var state = State.disconnected
+    var paused = false
+    var inForeground = true
+    var ports: [String] = []
+    var port = "" {
+        didSet { if port != oldValue { failedPorts = nil } }
+    }
+    var reading: Reading?
+    var error: String?
+
+    var canResume: Bool { paused || failedPorts != nil }
+
+    var needsPortChoice: Bool { ports.count > 1 || (chosenPort != nil && port.isEmpty && !ports.isEmpty) }
+
+    var status: String {
+        switch state {
+        case .connecting: return "Connecting"
+        case .live: return "Live"
+        case .stopping: return paused ? "Pausing" : "Stopping"
+        case .disconnected:
+            if paused { return "Paused" }
+            if failedPorts != nil { return "Stopped" }
+            if let chosenPort, !ports.contains(chosenPort) { return "Waiting for \(Self.portName(chosenPort))" }
+            #if os(macOS)
+            if ports.isEmpty { return "Looking for the Y2" }
+            if port.isEmpty { return "Choose the Y2's serial port" }
+            #else
+            if ports.isEmpty { return "Connect the Y2" }
+            #endif
+            return "Waiting for the Y2"
+        }
+    }
+
+    /// The name a serial port is shown by, such as cu.usbserial-110 for /dev/cu.usbserial-110.
+    static func portName(_ id: String) -> String {
+        URL(fileURLWithPath: id).lastPathComponent
+    }
+
+    func refreshPorts() {
+        candidates = Discovery.candidates()
+        let found = candidates.map(\.id)
+        if found != ports { ports = found }
+        if let chosenPort {
+            port = ports.contains(chosenPort) ? chosenPort : ""
+        } else if port.isEmpty || !ports.contains(port) {
+            port = ports.count == 1 ? ports[0] : ""
+        }
+    }
+
+    func choose(_ selection: String) {
+        chosenPort = selection.isEmpty ? nil : selection
+        port = selection
+    }
+
+    func connectIfReady() {
+        guard session == nil, inForeground else { return }
+        refreshPorts()
+        guard !paused else { return }
+        if let failedPorts {
+            guard failedPorts != ports else { return }
+            self.failedPorts = nil
+        }
+        guard let candidate = candidates.first(where: { $0.id == port }) else { return }
+        start(candidate)
+    }
+
+    func setForeground(_ active: Bool) {
+        inForeground = active
+        if active { failedPorts = nil } else { stop() }
+    }
+
+    func pause() {
+        paused = true
+        stop()
+    }
+
+    func resume() {
+        paused = false
+        failedPorts = nil
+        error = nil
+        connectIfReady()
+    }
+
+    func stop() {
+        guard let session, state != .stopping else { return }
+        state = .stopping
+        session.stop()
+    }
+
+    private func start(_ candidate: DeviceCandidate) {
+        let session = Session.start(candidate)
+        self.session = session
+        state = .connecting
+        // The task holds only the stream: holding the session would keep it running after the instrument is released.
+        Task { [weak self, events = session.events] in
+            for await event in events {
+                self?.handle(event)
+            }
+        }
+    }
+
+    private func handle(_ event: SessionEvent) {
+        switch event {
+        case .connected:
+            break
+        case .reading(let reading):
+            self.reading = reading
+            error = nil
+            if state != .stopping { state = .live }
+        case .finished(let failure):
+            if let failure {
+                error = failure
+                // A session stopped for the background reconnects in the foreground even if its stop failed.
+                if state != .stopping { recordFailure() }
+            }
+            session = nil
+            state = .disconnected
+        }
+    }
+
+    private func recordFailure() {
+        // The list is not refreshed during a session, and only a change after the failure is a reason to retry.
+        let failed = port
+        refreshPorts()
+        failedPorts = port == failed ? ports : nil
+    }
+}

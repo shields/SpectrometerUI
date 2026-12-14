@@ -1,6 +1,7 @@
 import Charts
 import SwiftUI
 import UniformTypeIdentifiers
+import Y2
 #if os(macOS)
 import AppKit
 #else
@@ -114,7 +115,7 @@ private struct HueBars: View {
                 // Charts draws a bar past the plot area when its value is outside the scale's domain.
                 BarMark(x: .value("Hue bin", String(hue.number)),
                         y: .value(name, min(max(hue[keyPath: value], domain.lowerBound), domain.upperBound)))
-                    .foregroundStyle(hue.color)
+                    .foregroundStyle(Color(hue.color))
                     .opacity(selected == nil || selected == hue.number ? 1 : 0.4)
             }
             if let hue = hues.first(where: { $0.number == selected }) {
@@ -153,8 +154,7 @@ private struct SpectraChart: View {
                     .foregroundStyle(by: .value("Series", "Reference"))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
             }
-            if let index = selected.map({ $0 - Int(Y2_TM30_FIRST_NM) }), result.spectrum.indices.contains(index) {
-                let point = result.spectrum[index]
+            if let selected, let point = result.spectrum.first(where: { Int($0.wavelength) == selected }) {
                 RuleMark(x: .value("Wavelength", point.wavelength))
                     .foregroundStyle(.secondary.opacity(0.5))
                     .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
@@ -187,7 +187,7 @@ private struct SampleBars: View {
         Chart {
             ForEach(result.samples) { sample in
                 BarMark(x: .value("CES", sample.number), y: .value("Rf,CES", sample.rf), width: .automatic)
-                    .foregroundStyle(sample.color)
+                    .foregroundStyle(Color(sample.color))
                     .opacity(selected == nil || selected == sample.number ? 1 : 0.4)
             }
             if let sample = result.samples.first(where: { $0.number == selected }) {
@@ -229,7 +229,7 @@ private struct CriBars: View {
         return Chart {
             ForEach(result.cri) { sample in
                 BarMark(x: .value("Test color sample", String(sample.number)), y: .value("Ri", sample.r))
-                    .foregroundStyle(sample.color)
+                    .foregroundStyle(Color(sample.color))
                     .opacity(selected == nil || selected == sample.number ? 1 : 0.4)
             }
             if let sample = result.cri.first(where: { $0.number == selected }) {
@@ -355,7 +355,7 @@ private struct UnavailableBanner: View {
 }
 
 struct ReportBody: View {
-    let tm30: Tm30
+    let tm30: Tm30Outcome
     let samples: [Sample]
     let regular: Bool
 
@@ -523,7 +523,7 @@ private struct MetricTile: View {
 }
 
 struct MetricsBody: View {
-    let metrics: Metrics
+    let metrics: MetricsOutcome
     let samples: [Sample]
     let regular: Bool
 
@@ -655,8 +655,16 @@ enum ReportTab: String, CaseIterable, Identifiable {
                 }
                 .transaction { $0.animation = nil }
             } else {
-                ContentUnavailableView("Waiting for a spectrum", systemImage: "waveform.path.ecg")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContentUnavailableView {
+                    Label("Waiting for a spectrum", systemImage: "waveform.path.ecg")
+                } description: {
+                    #if os(iOS)
+                    if instrument.ports.isEmpty {
+                        Text("Connect the Y2. If it is connected, turn on its driver in Settings → Apps → Crumpets.")
+                    }
+                    #endif
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .padding(regular ? 20 : 12)
@@ -668,7 +676,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
                 let scoped = directory.startAccessingSecurityScopedResource()
                 defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
                 saved = nil
-                saved = try exporting?.save(in: directory)
+                saved = try exporting.map { try Capture.save($0, to: directory) }
             } catch {
                 if (error as NSError).code != NSUserCancelledError {
                     saveError = error.localizedDescription
@@ -678,9 +686,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
         .task {
             while !Task.isCancelled {
                 instrument.connectIfReady()
-                instrument.update()
-                let interval: Duration = instrument.state == .disconnected ? .seconds(1) : .milliseconds(125)
-                do { try await Task.sleep(for: interval) } catch { break }
+                do { try await Task.sleep(for: .seconds(1)) } catch { break }
             }
         }
         .onDisappear { instrument.stop() }
@@ -693,7 +699,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
                 instrument.setForeground(false)
                 let task = UIApplication.shared.beginBackgroundTask(withName: "Stop the Y2", expirationHandler: nil)
                 Task {
-                    await stopAllSessions()
+                    await Session.stopAll()
                     UIApplication.shared.endBackgroundTask(task)
                 }
             default:
@@ -724,7 +730,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
             if instrument.needsPortChoice {
                 Picker("Serial port", selection: Binding(get: { instrument.port }, set: { instrument.choose($0) })) {
                     Text("Choose a port").tag("")
-                    ForEach(instrument.ports, id: \.self) { Text($0).tag($0) }
+                    ForEach(instrument.ports, id: \.self) { Text(Instrument.portName($0)).tag($0) }
                 }
                 .fixedSize()
                 .disabled(instrument.state != .disconnected)
@@ -775,28 +781,37 @@ enum ReportTab: String, CaseIterable, Identifiable {
     }
 
     private func header(_ reading: Reading) -> String {
-        "\(reading.device) · \(reading.samples.count) samples · \(reading.exposure.formatted()) ms · \(reading.exposureStatus)"
+        "\(reading.device) · \(reading.samples.count) samples · \(reading.exposure.milliseconds.formatted()) ms · \(reading.exposure.status.text)"
     }
 }
 
 #if DEBUG
+func previewColor(_ hue: Double, _ saturation: Double, _ brightness: Double) -> RGB {
+    func channel(_ offset: Double) -> UInt8 {
+        let k = (offset + hue * 6).truncatingRemainder(dividingBy: 6)
+        let value = brightness - brightness * saturation * max(0, min(k, 4 - k, 1))
+        return UInt8((value * 255).rounded())
+    }
+    return RGB(red: channel(5), green: channel(3), blue: channel(1))
+}
+
 func previewResult() -> Tm30Result {
     let hues = (0..<16).map { index in
         let angle = (22.5 * Double(index) + 11.25) * .pi / 180
         let shift = 0.1 * sin(Double(index))
         return Hue(number: index + 1, rf: 80 + 10 * cos(Double(index)), rcs: 20 * sin(Double(index)),
                    rhs: 0.2 * cos(Double(index)),
-                   reference: CGPoint(x: cos(angle), y: sin(angle)),
-                   test: CGPoint(x: (1 + shift) * cos(angle), y: (1 + shift) * sin(angle)),
-                   color: Color(hue: Double(index) / 16, saturation: 0.7, brightness: 0.9))
+                   reference: CIEPoint(x: cos(angle), y: sin(angle)),
+                   test: CIEPoint(x: (1 + shift) * cos(angle), y: (1 + shift) * sin(angle)),
+                   color: previewColor(Double(index) / 16, 0.7, 0.9))
     }
     let samples = (1...99).map { index in
         CesSample(number: index, rf: 60 + 35 * abs(sin(Double(index) / 9)),
-                  color: Color(hue: Double(index) / 99, saturation: 0.5, brightness: 0.8))
+                  color: previewColor(Double(index) / 99, 0.5, 0.8))
     }
     let cri = (1...14).map { index in
         CriSample(number: index, r: index == 9 ? -12 : 70 + 25 * abs(cos(Double(index))),
-                  color: Color(hue: Double(index) / 14, saturation: 0.5, brightness: 0.8))
+                  color: previewColor(Double(index) / 14, 0.5, 0.8))
     }
     let planck = { (nm: Double) in 1 / (pow(nm, 5) * (exp(1.4388e7 / (nm * 4000)) - 1)) }
     let spectrum = (380...780).map { nm in

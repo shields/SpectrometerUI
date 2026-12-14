@@ -1,4 +1,5 @@
 import SwiftUI
+import Y2
 #if os(macOS)
 import AppKit
 #endif
@@ -6,10 +7,8 @@ import AppKit
 #if os(macOS)
 @MainActor private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        y2_stop_all()
-        if y2_all_finished() != 0 { return .terminateNow }
         Task {
-            await stopAllSessions()
+            await Session.stopAll()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -17,14 +16,14 @@ import AppKit
 }
 #endif
 
-@main struct SpectrometerApp: App {
+@main struct CrumpetsApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #endif
 
     var body: some Scene {
         #if os(macOS)
-        Window("Spectrometer", id: "spectrum") {
+        Window("Crumpets", id: "spectrum") {
             ReportView().frame(minWidth: 960, minHeight: 660)
         }
         .defaultWindowPlacement { _, context in

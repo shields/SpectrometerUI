@@ -1,3 +1,4 @@
 build/
-.qtcreator/*
 .build/
+xcuserdata/
+Config/Signing.local.xcconfig

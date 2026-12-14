@@ -1,4 +1,5 @@
 import SwiftUI
+import Y2
 
 struct ColorVectorGraphic: View {
     let result: Tm30Result
@@ -36,7 +37,7 @@ struct ColorVectorGraphic: View {
                     wedge.addLine(to: polar(Self.extent, start + 22.5 * Double(step) / 8))
                 }
                 wedge.closeSubpath()
-                context.fill(wedge, with: .color(hue.color.opacity(hue.number == selected ? 0.5 : 0.18)))
+                context.fill(wedge, with: .color(Color(hue.color).opacity(hue.number == selected ? 0.5 : 0.18)))
             }
 
             context.clip(to: Path(frame))
@@ -70,7 +71,7 @@ struct ColorVectorGraphic: View {
                                                   y: to.y - head * sin(heading + side)))
                     }
                 }
-                context.stroke(arrow, with: .color(hue.color), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                context.stroke(arrow, with: .color(Color(hue.color)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
             }
 
             var outline = Path()
