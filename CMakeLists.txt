@@ -13,30 +13,33 @@ set(CMAKE_AUTORCC ON)
 option(BUILD_TESTS "Build tests" OFF)
 option(USE_ASAN "Use Address Sanitizer" OFF)
 
-set(COLOR_CORE_FILES
-    Core.hpp
-    Analysis.hpp Analysis.cpp
-    BlackBody.hpp BlackBody.cpp
-    DataSeqIterp.hpp
-    Cri.cpp Cri.hpp
-    CriData.cpp CriData.hpp
-    Tm30.cpp Tm30.hpp
-    Tm30Report.cpp Tm30Report.hpp
-    Metrics.cpp Metrics.hpp
-    Tm30Data.cpp Tm30Data.hpp
-    BlueLightHazardData.cpp BlueLightHazardData.hpp
-    LuminousEfficiencyData.cpp LuminousEfficiencyData.hpp
-    ErythemalActionData.cpp ErythemalActionData.hpp
-    VitaminDActionData.cpp VitaminDActionData.hpp
-    CieXyz1931TwoDegData.cpp CieXyz1931TwoDegData.hpp
-    CieXyz1964TenDegData.cpp CieXyz1964TenDegData.hpp
-    CieDIlluminantData.cpp CieDIlluminantData.hpp
-    ScotopicEfficiencyData.cpp ScotopicEfficiencyData.hpp
-    MelanopicActionData.cpp MelanopicActionData.hpp
-    Ohno2013.hpp Ohno2013.cpp
-    Helpers.hpp Helpers.cpp
-    CMF10deg.inc
+set(COLOR_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/CrumpetsKit/Sources/ColorCore")
+set(COLOR_CORE_NAMES
+    Analysis
+    BlackBody
+    Cri
+    CriData
+    Tm30
+    Tm30Report
+    Metrics
+    Tm30Data
+    BlueLightHazardData
+    LuminousEfficiencyData
+    ErythemalActionData
+    VitaminDActionData
+    CieXyz1931TwoDegData
+    CieXyz1964TenDegData
+    CieDIlluminantData
+    ScotopicEfficiencyData
+    MelanopicActionData
+    Ohno2013
+    Helpers
 )
+set(COLOR_CORE_FILES "${COLOR_CORE_DIR}/CMF10deg.inc")
+foreach(name IN LISTS COLOR_CORE_NAMES)
+    list(APPEND COLOR_CORE_FILES "${COLOR_CORE_DIR}/${name}.cpp" "${COLOR_CORE_DIR}/include/${name}.hpp")
+endforeach()
+list(APPEND COLOR_CORE_FILES "${COLOR_CORE_DIR}/include/Core.hpp" "${COLOR_CORE_DIR}/include/DataSeqIterp.hpp")
 
 set(MEASUREMENT_FILES
     Headers.hpp
@@ -54,35 +57,9 @@ endif()
 
 find_package(Threads REQUIRED)
 add_library(ColorCore STATIC ${COLOR_CORE_FILES})
-target_include_directories(ColorCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(ColorCore PUBLIC "${COLOR_CORE_DIR}/include")
 target_compile_options(ColorCore PRIVATE -Wsign-compare)
 target_link_libraries(ColorCore PUBLIC Threads::Threads)
 set_target_properties(ColorCore PROPERTIES AUTOMOC OFF AUTORCC OFF XCODE_ATTRIBUTE_SKIP_INSTALL YES)
 
 include(apple/SwiftUI.cmake)
-
-if(BUILD_TESTS)
-    enable_testing()
-
-    find_package(Qt6 REQUIRED COMPONENTS Test)
-
-    add_executable(AlgorithmTests
-        tests/AlgorithmTests.hpp
-        tests/AlgorithmTests.cpp
-        tests/AlgorithmTests.qrc
-    )
-    target_precompile_headers(AlgorithmTests PRIVATE Headers.hpp)
-    target_include_directories(AlgorithmTests PRIVATE ${CMAKE_SOURCE_DIR})
-    target_link_libraries(AlgorithmTests PRIVATE ColorCore Qt6::Test)
-    target_compile_definitions(AlgorithmTests
-        PRIVATE
-            ALGORITHM_TESTS
-            QT_NO_CAST_FROM_ASCII
-            QT_USE_QSTRINGBUILDER
-    )
-    target_compile_options(AlgorithmTests
-        PRIVATE
-        -Wsign-compare
-    )
-    add_test(NAME AlgorithmTests COMMAND $<TARGET_FILE:AlgorithmTests>)
-endif()

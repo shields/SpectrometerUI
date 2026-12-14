@@ -2,7 +2,8 @@
 
 ## Architecture
 - A native SwiftUI app for macOS and iPad (`apple/`), with a USBDriverKit extension for the iPad (`ipad/driver/`).
-- The measurement engine is C++23 in the repository root, in two static libraries. `ColorCore` (`CMakeLists.txt`) is the color science: TM-30, CRI, CCT, the light metrics and the spectral data tables. It is plain C++ and neither includes nor links Qt. `Y2Core` (`apple/SwiftUI.cmake`) is the Y2 protocol, the capture export and the session; it links `ColorCore` and uses Qt 6 Core, and Qt SerialPort on macOS. The Swift code reaches the engine through the C API in `apple/Y2Session.h`.
+- The color science (TM-30, CRI, CCT, the light metrics and the spectral data tables) is plain C++23 in `CrumpetsKit/Sources/ColorCore/`. It neither includes nor links Qt. It is a Swift package target, and CMake also builds it as the static library `ColorCore`.
+- `Y2Core` (`apple/SwiftUI.cmake`) is the Y2 protocol, the capture export and the session, in C++23 in the repository root. It links `ColorCore` and uses Qt 6 Core, and Qt SerialPort on macOS. The Swift code reaches the engine through the C API in `apple/Y2Session.h`.
 - CMake (3.31 or later) generates the Xcode projects.
 
 ## Build
@@ -18,13 +19,20 @@
 - **Swift:** Swift 6 with strict concurrency.
 
 ## Tests
-Tests live in `tests/` and build with `-DBUILD_TESTS=ON`. Configure against the macOS Qt kit, build, and run CTest under `uv`, which provides `colour-science` and `scipy` for `AlgorithmTests`:
+- `ColorCoreTests` use Swift Testing and call the C++ core through Swift's C++ interoperability. Each colour-science comparison runs `uv run --no-project --with colour-science --with scipy python3`, so `uv` must be on `PATH`; a test fails if it cannot run:
+
+```sh
+cd CrumpetsKit
+swift test
+```
+
+- `CaptureReplay` lives in `tests/` and builds with `-DBUILD_TESTS=ON`. Configure against the macOS Qt kit, build, and run CTest:
 
 ```sh
 cmake -B build/ai-swift -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON \
     -DCMAKE_PREFIX_PATH="$PWD/build/macos/qt/6.12.1/macos"
 cmake --build build/ai-swift
-uv run --no-project --with colour-science --with scipy ctest --test-dir build/ai-swift --output-on-failure
+ctest --test-dir build/ai-swift --output-on-failure
 ```
 
 - `-DUSE_ASAN=ON` enables AddressSanitizer; run CTest with `-j1` for clearer reports.

@@ -68,3 +68,5 @@ void DataSeqIterp<R>::reset()
 {
     m_it = m_begin;
 }
+
+using DataInterpolator = DataSeqIterp<Data>;

@@ -28,16 +28,21 @@ Choose **Save capture…** to freeze the displayed reading for export while live
 
 ## Tests
 
-The tests need the macOS Qt kit that `macos/build.sh` downloads. The algorithm tests compare TM-30, CRI and the light metrics against the Python `colour-science` package, which `uv` provides:
+The C++ colour-science core is in a Swift package, `CrumpetsKit`, whose `ColorCore` target is the C++ code and whose Swift Testing tests call it through Swift's C++ interoperability. They compare TM-30, CRI and the light metrics against the Python `colour-science` package, which each test fetches by running `uv run --no-project --with colour-science --with scipy python3`, so `uv` must be on `PATH` and able to reach PyPI:
+
+```sh
+cd CrumpetsKit
+swift test
+```
+
+The remaining Qt code has one test, `CaptureReplay`. It drives the Y2 protocol worker and the native session through a pseudo-terminal that plays a fake Y2, and checks the exported capture. It needs the macOS Qt kit that `macos/build.sh` downloads. AddressSanitizer is available with `-DUSE_ASAN=ON`.
 
 ```sh
 cmake -B build/ai-swift -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON \
     -DCMAKE_PREFIX_PATH="$PWD/build/macos/qt/6.12.1/macos"
 cmake --build build/ai-swift
-uv run --no-project --with colour-science --with scipy ctest --test-dir build/ai-swift --output-on-failure
+ctest --test-dir build/ai-swift --output-on-failure
 ```
-
-`CaptureReplay` drives the Y2 protocol worker and the native session through a pseudo-terminal that plays a fake Y2, and checks the exported capture. AddressSanitizer is available with `-DUSE_ASAN=ON`.
 
 ## Supported Devices
 - Currently the only supported spectrometer is the Torchbearer device identified as "Y21B7W10034CCPD".

@@ -1,0 +1,438 @@
+import ColorCore
+import CxxStdlib
+import Foundation
+import Testing
+
+private let tm30Cases: [GeneratedCase] = [2700.0, 3000.0, 4200.0, 4500.0, 4800.0, 6500.0].flatMap {
+    [GeneratedCase(kind: .blackBody, cct: $0), GeneratedCase(kind: .daylight, cct: $0)]
+}
+
+private let criGeneratedCases: [GeneratedCase] = [GeneratedKind.blackBody, .daylight].flatMap { kind in
+    [2700.0, 4500.0, 6500.0].map { GeneratedCase(kind: kind, cct: $0) }
+}
+
+struct Temperature: Sendable, CustomTestStringConvertible {
+    let kelvin: Double
+
+    var testDescription: String { "\(Int(kelvin))K" }
+}
+
+@Suite struct AlgorithmTests {
+    @Test(arguments: Sample.allCases)
+    func cctDuv(sample: Sample) throws {
+        let spd = try sampleSpectrum(sample)
+        let (cct, duv) = computeCCT(spd)
+        let back = try referenceCctDuv(spd)
+        compareNear(cct, back.cct, 0.05)
+        compareNear(duv, back.duv, 2e-5)
+    }
+
+    @Test(arguments: [2500.0, 3000.0, 4000.0, 20000.0, 50000.0].map(Temperature.init))
+    func blackBodyCctDuv(temperature: Temperature) throws {
+        let spd = blackBodySpectrum(temperature.kelvin)
+        let (cct, duv) = computeCCT(spd)
+        let back = try referenceCctDuv(spd)
+        compareNear(cct, back.cct, 1.0)
+        compareNear(duv, back.duv, 1e-5)
+    }
+
+    @Test(arguments: [4000.0, 5000.0, 6500.0, 20000.0, 50000.0].map(Temperature.init))
+    func daylightCctDuv(temperature: Temperature) throws {
+        let spd = values(CieDIlluminantData.getSpd(temperature.kelvin))
+        let (cct, duv) = computeCCT(spd)
+        let back = try referenceCctDuv(spd)
+        compareNear(cct, back.cct, 1.0)
+        compareNear(duv, back.duv, 1e-5)
+        #expect(back.duv > 0.0, "daylight DUV reference should be positive")
+    }
+
+    @Test func zeroSpectrum() {
+        let zero = [Double](repeating: 0.0, count: limitedVisSize)
+        let (cct, duv) = computeCCT(zero)
+        #expect(fuzzyIsNull(cct), "zero spectrum CCT should be disabled")
+        compareExact(duv, 0.0)
+
+        var analysis = seededAnalysis(zero)
+        Cri.compute(&analysis, visData(zero))
+        Tm30.compute(&analysis, visData(zero))
+        #expect(analysis.R.empty())
+        #expect(analysis.tm30Rfi.empty())
+    }
+
+    @Test(arguments: Sample.allCases)
+    func dominantWavelength(sample: Sample) throws {
+        let xyz = xyzFromSpdLimited(try sampleSpectrum(sample))
+        let expected = try referenceDominantWavelength(xyz)
+        compareNear(Helpers.dominantWavelength(xyz), expected, 1e-6)
+    }
+
+    @Test(arguments: [4000.0, 5000.0, 6500.0].map(Temperature.init))
+    func cieDSeries(temperature: Temperature) throws {
+        let cct = temperature.kelvin
+        let script = """
+            import sys
+            import colour
+            cct = float(sys.argv[1])
+            xy = colour.temperature.CCT_to_xy_CIE_D(cct)
+            sd = colour.sd_CIE_illuminant_D_series(xy, M1_M2_rounding=False, shape=colour.SpectralShape(380, 780, 1))
+            values = [sd[w] for w in range(380, 781)]
+            print(' '.join(f'{v:.12f}' for v in values))
+
+            """
+        let expected = try parseNumbers(
+            runPython(script: script, arguments: [format17(cct)]), count: limitedVisSize)
+
+        let sd = CieDIlluminantData.getSpd(cct)
+        try #require(Int(sd.size()) == limitedVisSize)
+        for (actual, reference) in zip(values(sd), expected) {
+            compareNear(actual, reference, 1e-6)
+        }
+    }
+
+    private func checkCri(_ spd: [Double]) throws {
+        let expected = try referenceCri(spd)
+
+        var analysis = seededAnalysis(spd)
+        Cri.compute(&analysis, visData(spd))
+
+        compareNear(analysis.Ra, expected.ra, 0.5)
+        try #require(analysis.R.size() == 15)
+        for (i, reference) in expected.r.enumerated() {
+            compareNear(analysis.R[i], reference, 0.1)
+        }
+    }
+
+    @Test(arguments: Sample.allCases)
+    func cri(sample: Sample) throws {
+        try checkCri(sampleSpectrum(sample))
+    }
+
+    @Test(arguments: criGeneratedCases)
+    func criGenerated(generated: GeneratedCase) throws {
+        try checkCri(generatedSpectrum(generated.kind, generated.cct))
+    }
+
+    private func compareTm30(_ spd: [Double]) throws {
+        let expected = try referenceTm30(spd)
+
+        var analysis = seededAnalysis(spd)
+        compareNear(analysis.cct, expected.cct, 5.0)
+        compareNear(analysis.duv, expected.duv, 5e-5)
+
+        Tm30.compute(&analysis, visData(spd))
+        compareNear(analysis.tm30Rf, expected.rf, 0.05)
+        compareNear(analysis.tm30Rg, expected.rg, 0.05)
+        try #require(Int(analysis.tm30Rfi.size()) == binCount)
+
+        let optionalDetails = Tm30.analyze(visData(spd), analysis.cct)
+        let details = try #require(optionalDetails.value)
+        compareNear(details.rf, expected.rf, 0.05)
+        compareNear(details.rg, expected.rg, 0.05)
+        var ambiguous = [Bool](repeating: false, count: binCount)
+        for s in 0..<sampleCount {
+            compareNear(details.rfCes[s], expected.rfCes[s], 0.05)
+            let bin = Int((details.referenceHue[s] / 22.5).rounded(.down)) % binCount
+            let expectedBin = Int((expected.referenceHue[s] / 22.5).rounded(.down)) % binCount
+            if bin == expectedBin {
+                continue
+            }
+            let hue = expected.referenceHue[s]
+            #expect(
+                abs(hue - 22.5 * (hue / 22.5).rounded(.toNearestOrAwayFromZero)) < 0.5,
+                "CES \(s + 1) is in bin \(bin + 1) instead of \(expectedBin + 1)")
+            ambiguous[bin] = true
+            ambiguous[expectedBin] = true
+        }
+
+        for i in 0..<binCount where !ambiguous[i] {
+            compareNear(details.rfHj[i], expected.rfHj[i], 0.05)
+            compareNear(details.rcsHj[i], expected.rcsHj[i], 0.1)
+            compareNear(details.rhsHj[i], expected.rhsHj[i], 1e-3)
+            compareNear(details.cvgReference[i].first, expected.cvgReference[i].wavelength, 1e-3)
+            compareNear(details.cvgReference[i].second, expected.cvgReference[i].value, 1e-3)
+            compareNear(details.cvgTest[i].first, expected.cvgTest[i].wavelength, 1e-3)
+            compareNear(details.cvgTest[i].second, expected.cvgTest[i].value, 1e-3)
+        }
+    }
+
+    @Test(arguments: Sample.allCases)
+    func tm30(sample: Sample) throws {
+        try compareTm30(sampleSpectrum(sample))
+    }
+
+    @Test(arguments: tm30Cases)
+    func tm30Generated(generated: GeneratedCase) throws {
+        try compareTm30(generatedSpectrum(generated.kind, generated.cct))
+    }
+
+    @Test func tm30Identity() throws {
+        let spd = blackBodySpectrum(3000.0)
+        let optionalDetails = Tm30.analyze(visData(spd), 3000.0)
+        let details = try #require(optionalDetails.value)
+        compareNear(details.rf, 100.0, 1e-3)
+        compareNear(details.rg, 100.0, 1e-9)
+        for i in 0..<binCount {
+            compareNear(details.rcsHj[i], 0.0, 1e-9)
+            compareNear(details.rhsHj[i], 0.0, 1e-9)
+            compareNear(details.cvgTest[i].first, details.cvgReference[i].first, 1e-9)
+            compareNear(details.cvgTest[i].second, details.cvgReference[i].second, 1e-9)
+        }
+    }
+
+    @Test func tm30Report() throws {
+        let led1 = try sampleSpectrum(.led1)
+        let reading = measurement(
+            nativeSpectrum(led1, from: 340, to: 1000),
+            exposure: exposureInfo(frame: false, mode: "", status: "NORMAL"))
+        let report = Tm30.report(reading)
+        try #require(report.status == .Ok)
+        #expect(Tm30.reason(report.status, reading) == nil)
+
+        let (cct, duv) = computeCCT(led1)
+        compareNear(report.cct, cct, 1e-9)
+        compareNear(report.duv, duv, 1e-9)
+        let optionalDetails = Tm30.analyze(visData(led1), cct)
+        let details = try #require(optionalDetails.value)
+        compareNear(report.details.rf, details.rf, 1e-9)
+        compareNear(report.details.rg, details.rg, 1e-9)
+
+        var cri = Analysis()
+        Cri.compute(&cri, visData(led1))
+        compareNear(report.ra, cri.Ra, 1e-9)
+        compareNear(report.r9, cri.R[8], 1e-9)
+        for i in 0..<Int(Tm30.CRI_SAMPLE_COUNT) {
+            compareNear(report.criR[i], cri.R[i], 1e-9)
+        }
+
+        let xyz = xyzFromSpdLimited(led1)
+        compareNear(report.x, xyz.X / (xyz.X + xyz.Y + xyz.Z), 1e-12)
+        compareNear(report.u, 4.0 * xyz.X / (xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z), 1e-12)
+        compareNear(report.v, 9.0 * xyz.Y / (xyz.X + 15.0 * xyz.Y + 3.0 * xyz.Z), 1e-12)
+        #expect(Int(report.details.test.size()) == limitedVisSize)
+        #expect(Int(report.details.reference.size()) == limitedVisSize)
+
+        let file = measurement(nativeSpectrum(led1))
+        #expect(Tm30.report(file).status == .Ok)
+
+        for kelvin in [1700.0, 24000.0] {
+            let blackBody = measurement(nativeSpectrum(blackBodySpectrum(kelvin)))
+            #expect(Tm30.report(blackBody).status == .Ok)
+        }
+    }
+
+    @Test(arguments: Tm30StatusCase.all)
+    func tm30ReportStatus(row: Tm30StatusCase) throws {
+        let reading = measurement(
+            try row.spectrum(),
+            exposure: exposureInfo(frame: row.frame, mode: "", status: row.exposure))
+        let report = Tm30.report(reading)
+        #expect(report.status == row.status)
+        #expect(Tm30.reason(report.status, reading) != nil)
+        compareExact(report.details.rf, 0.0)
+    }
+
+    @Test func criSampleColors() {
+        let colors = Tm30.criSampleColors().pointee
+        func dominant(_ sample: Int) -> Int {
+            let rgb = colors[sample - 1]
+            let channels = [rgb[0], rgb[1], rgb[2]]
+            var best = 0
+            for i in 1..<3 where channels[i] > channels[best] {
+                best = i
+            }
+            return best
+        }
+        #expect(dominant(9) == 0)
+        #expect(dominant(11) == 1)
+        #expect(dominant(12) == 2)
+        #expect((0..<3).contains { colors[0][$0] != colors[1][$0] })
+    }
+
+    @Test func metricsReport() throws {
+        let led1 = try sampleSpectrum(.led1)
+        var (reading, analysis) = metricsMeasurement(led1)
+        reading.exposure = exposureInfo(frame: true, mode: "", status: "NORMAL")
+        var report = Metrics.report(reading, analysis)
+        try #require(report.status == .Ok)
+        #expect(Metrics.reason(report.status, reading) == nil)
+        compareExact(report.illuminance, analysis.lux)
+        compareExact(report.cct, analysis.cct)
+        compareExact(report.duv, analysis.duv)
+        compareExact(report.dominantWavelength, analysis.dominantWavelength)
+        #expect(report.dominantWavelength > 0.0)
+        compareExact(report.melanopicEdi, 400.0)
+        compareExact(report.blueLightEfficacy, 0.25 / analysis.lux)
+        let denominator = analysis.X + 15.0 * analysis.Y + 3.0 * analysis.Z
+        compareNear(report.u, 4.0 * analysis.X / denominator, 1e-12)
+        compareNear(report.v, 9.0 * analysis.Y / denominator, 1e-12)
+
+        let flat = [Double](repeating: 0.5, count: limitedVisSize)
+        report = reportOf(flat)
+        try #require(report.status == .Ok)
+        compareNear(report.irradiance, 200.0, 1e-9)
+
+        var purple = [Double](repeating: 0.0, count: limitedVisSize)
+        purple[420 - 380] = 1.0
+        purple[680 - 380] = 3.0
+        report = reportOf(purple)
+        try #require(report.status == .Ok)
+        compareExact(report.dominantWavelength, 0.0)
+
+        var tinted = blackBodySpectrum(3000.0)
+        tinted[530 - 380] += 40.0 * tinted.max()!
+        let far = metricsMeasurement(tinted)
+        report = Metrics.report(far.measurement, far.analysis)
+        #expect(
+            far.analysis.duv > 0.05 && far.analysis.cct > 1000.0 && far.analysis.cct < 25000.0,
+            "\(far.analysis.cct) K, Duv \(far.analysis.duv)")
+        compareExact(report.cct, far.analysis.cct)
+        compareExact(report.duv, far.analysis.duv)
+
+        var green = [Double](repeating: 0.0, count: limitedVisSize)
+        green[530 - 380] = 1.0
+        report = reportOf(green)
+        compareNear(report.dominantWavelength, 530.0, 1.0)
+
+        report = reportOf(blackBodySpectrum(800.0))
+        try #require(report.status == .Ok)
+        compareExact(report.cct, 0.0)
+    }
+
+    @Test func exposureReasons() {
+        var reading = ColorCore.Measurement()
+        reading.exposure.mode = .Automatic
+        for status in [Metrics.Status.Underexposed, .Saturated] {
+            #expect(reasonText(Metrics.reason(status, reading)).contains("while automatic exposure adjusts"))
+        }
+        #expect(reasonText(Tm30.reason(.Saturated, reading)).contains("while automatic exposure adjusts"))
+        reading.exposure.mode = .Manual
+        for status in [Metrics.Status.Underexposed, .Saturated] {
+            #expect(reasonText(Metrics.reason(status, reading)).contains("manual exposure"))
+        }
+    }
+
+    @Test(arguments: MetricsStatusCase.all)
+    func metricsStatus(row: MetricsStatusCase) throws {
+        let spd = try sampleSpectrum(.led1).map { $0 * row.scale }
+        var (reading, analysis) = metricsMeasurement(spd)
+        reading.exposure = exposureInfo(frame: row.frame, mode: "", status: row.exposure)
+        let report = Metrics.report(reading, analysis)
+        #expect(report.status == row.status)
+        #expect((Metrics.reason(report.status, reading) == nil) == (row.status == .Ok))
+        if row.status != .Ok {
+            compareExact(report.illuminance, 0.0)
+        }
+    }
+}
+
+struct Tm30StatusCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let spectrum: @Sendable () throws -> [Point]
+    let exposure: String
+    let frame: Bool
+    let status: Tm30.Status
+
+    var testDescription: String { name }
+
+    static let all: [Tm30StatusCase] = [
+        Tm30StatusCase(name: "empty", spectrum: { [] }, exposure: "NORMAL", frame: false, status: .NoCoverage),
+        Tm30StatusCase(
+            name: "starts at 400 nm", spectrum: { nativeSpectrum(try sampleSpectrum(.led1), from: 400, to: 780) },
+            exposure: "NORMAL", frame: false, status: .NoCoverage),
+        Tm30StatusCase(
+            name: "ends at 770 nm", spectrum: { nativeSpectrum(try sampleSpectrum(.led1), from: 380, to: 770) },
+            exposure: "NORMAL", frame: false, status: .NoCoverage),
+        Tm30StatusCase(
+            name: "zero", spectrum: { nativeSpectrum([Double](repeating: 0.0, count: limitedVisSize)) },
+            exposure: "NORMAL", frame: false, status: .NoSignal),
+        Tm30StatusCase(
+            name: "too faint for a chromaticity",
+            spectrum: { nativeSpectrum(try sampleSpectrum(.led1).map { $0 * 1e-30 }) },
+            exposure: "NORMAL", frame: false, status: .NoSignal),
+        Tm30StatusCase(
+            name: "NaN", spectrum: { nativeSpectrum([Double](repeating: .nan, count: limitedVisSize)) },
+            exposure: "NORMAL", frame: false, status: .NotFinite),
+        Tm30StatusCase(
+            name: "underexposed", spectrum: { nativeSpectrum(try sampleSpectrum(.led1)) },
+            exposure: "UNDER", frame: false, status: .Underexposed),
+        Tm30StatusCase(
+            name: "saturated", spectrum: { nativeSpectrum(try sampleSpectrum(.led1)) },
+            exposure: "OVER", frame: false, status: .Saturated),
+        Tm30StatusCase(
+            name: "800 K", spectrum: { nativeSpectrum(blackBodySpectrum(800.0)) },
+            exposure: "NORMAL", frame: false, status: .CctOutOfRange),
+        Tm30StatusCase(
+            name: "40000 K", spectrum: { nativeSpectrum(blackBodySpectrum(40000.0)) },
+            exposure: "NORMAL", frame: false, status: .CctOutOfRange),
+        Tm30StatusCase(
+            name: "1500 K", spectrum: { nativeSpectrum(blackBodySpectrum(1500.0)) },
+            exposure: "NORMAL", frame: false, status: .CctOutOfRange),
+        Tm30StatusCase(
+            name: "unknown exposure", spectrum: { nativeSpectrum(try sampleSpectrum(.led1)) },
+            exposure: "unknown", frame: false, status: .ExposureUnknown),
+        Tm30StatusCase(
+            name: "device frame without a status", spectrum: { nativeSpectrum(try sampleSpectrum(.led1)) },
+            exposure: "", frame: true, status: .ExposureUnknown),
+    ]
+}
+
+struct MetricsStatusCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let exposure: String
+    let frame: Bool
+    let scale: Double
+    let status: Metrics.Status
+
+    var testDescription: String { name }
+
+    static let all: [MetricsStatusCase] = [
+        MetricsStatusCase(name: "file", exposure: "", frame: false, scale: 1.0, status: .Ok),
+        MetricsStatusCase(name: "zero", exposure: "NORMAL", frame: true, scale: 0.0, status: .NoSignal),
+        MetricsStatusCase(name: "negative", exposure: "NORMAL", frame: true, scale: -1.0, status: .NoSignal),
+        MetricsStatusCase(
+            name: "too faint for a chromaticity", exposure: "NORMAL", frame: true, scale: 1e-30, status: .NoSignal),
+        MetricsStatusCase(name: "NaN", exposure: "NORMAL", frame: true, scale: .nan, status: .NotFinite),
+        MetricsStatusCase(name: "underexposed", exposure: "UNDER", frame: true, scale: 1.0, status: .Underexposed),
+        MetricsStatusCase(name: "saturated", exposure: "OVER", frame: true, scale: 1.0, status: .Saturated),
+        MetricsStatusCase(
+            name: "unknown exposure", exposure: "unknown", frame: true, scale: 1.0, status: .ExposureUnknown),
+        MetricsStatusCase(
+            name: "device frame without a status", exposure: "", frame: true, scale: 1.0, status: .ExposureUnknown),
+    ]
+}
+
+// Fills the fields of Analysis that Metrics.report reads.
+func metricsMeasurement(_ spd: [Double]) -> (measurement: ColorCore.Measurement, analysis: Analysis) {
+    var reading = measurement(nativeSpectrum(spd))
+    reading.spd = reading.nativeSpd
+    reading.minNm = 380.0
+    reading.maxNm = 780.0
+    var analysis = Analysis()
+    let xyz = xyzFromSpdLimited(spd)
+    analysis.X = xyz.X
+    analysis.Y = xyz.Y
+    analysis.Z = xyz.Z
+    analysis.sumXYZ = xyz.X + xyz.Y + xyz.Z
+    analysis.x = xyz.X / analysis.sumXYZ
+    analysis.y = xyz.Y / analysis.sumXYZ
+    analysis.lux = 683.002 * xyz.Y
+    (analysis.cct, analysis.duv) = computeCCT(spd)
+    var peak = 0
+    for i in 1..<spd.count where spd[i] > spd[peak] {
+        peak = i
+    }
+    analysis.peakWavelength = Double(380 + peak)
+    analysis.dominantWavelength = Helpers.dominantWavelength(xyz)
+    analysis.spRatio = 1.5
+    analysis.melanopicLux = 400.0
+    analysis.mder = 400.0 / analysis.lux
+    analysis.eb = 0.25
+    analysis.par = 2.0
+    analysis.ppfd = 9.0
+    return (reading, analysis)
+}
+
+func reportOf(_ spd: [Double]) -> Metrics.Report {
+    let (reading, analysis) = metricsMeasurement(spd)
+    return Metrics.report(reading, analysis)
+}
