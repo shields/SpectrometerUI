@@ -1,4 +1,4 @@
-.PHONY: check ipad ipad-install ipad-unsigned mac no-qt project test
+.PHONY: check ios-archive ios-upload ipad ipad-install ipad-unsigned mac no-qt project test
 
 .DELETE_ON_ERROR:
 
@@ -6,6 +6,7 @@
 .NOTPARALLEL:
 
 DERIVED := build/DerivedData
+ARCHIVE := build/Crumpets.xcarchive
 PRODUCTS := $(DERIVED)/Build/Products
 # The iPad to install on: its UDID or name, as `xcrun devicectl list devices` shows it.
 DEVICE ?=
@@ -33,6 +34,34 @@ ipad-install:
 ipad-unsigned:
 	xcodebuild -project Crumpets.xcodeproj -scheme CrumpetsiPad -configuration Release \
 	  -destination generic/platform=iOS -derivedDataPath $(DERIVED) CODE_SIGNING_ALLOWED=NO build
+
+# Archives the iPad app for TestFlight with the marketing version 0.YYYYMMDD.N,
+# which gitcalver derives from the commit, and build number 1. gitcalver refuses
+# a dirty tree or a branch other than main, so every upload needs its own commit
+# on main; to upload again without a code change, make an empty commit.
+ios-archive:
+	@set -eu; \
+	version=$$(tools/gitcalver.sh --prefix 0.); \
+	echo "Archiving Crumpets $$version (build 1)"; \
+	rm -rf $(ARCHIVE); \
+	xcodebuild archive -project Crumpets.xcodeproj -scheme CrumpetsiPad -configuration Release \
+	  -destination generic/platform=iOS -archivePath $(ARCHIVE) -derivedDataPath $(DERIVED) \
+	  MARKETING_VERSION="$$version" CURRENT_PROJECT_VERSION=1 -allowProvisioningUpdates; \
+	test -x $(ARCHIVE)/Products/Applications/Crumpets.app/SystemExtensions/Y2Driver.dext/Y2Driver; \
+	codesign --verify --deep --strict $(ARCHIVE)/Products/Applications/Crumpets.app
+
+# Uploads a fresh archive to App Store Connect through Xcode's signed-in account.
+# The committed ExportOptions.plist exports locally; this copy uploads. The PATH
+# keeps a Homebrew rsync, which rejects Apple's --extended-attributes, away from
+# the export's /usr/bin/rsync.
+ios-upload: ios-archive
+	@set -eu; \
+	options=build/ExportOptions-upload.plist; \
+	cp ipad/ExportOptions.plist $$options; \
+	plutil -replace destination -string upload $$options; \
+	rm -rf build/upload; \
+	env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive -archivePath $(ARCHIVE) \
+	  -exportPath build/upload -exportOptionsPlist $$options -allowProvisioningUpdates
 
 # Fails if any Mach-O file in either Release app links or contains Qt.
 no-qt: mac ipad-unsigned

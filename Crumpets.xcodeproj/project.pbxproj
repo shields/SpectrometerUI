@@ -16,6 +16,7 @@
 		53AEF189C2A7199077B3D46E /* Y2Driver.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0D156A13C9D765EA90ECC9B5 /* Y2Driver.cpp */; };
 		807F8334C63A98C9AB33DAD9 /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B6B0B111B177EEB8ACB157 /* ReportView.swift */; };
 		8E04C21EFEECB1C8C1FF34FD /* CrumpetsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0667540F69CFC27E85AB10A1 /* CrumpetsApp.swift */; };
+		971B641B130DC77C1D0D9C4D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FFB9F9EF50B3C53C559259B5 /* PrivacyInfo.xcprivacy */; };
 		9D3E431415C1823DAF0649D6 /* Y2 in Frameworks */ = {isa = PBXBuildFile; productRef = 4ACB54BD6575D65B957CFC65 /* Y2 */; };
 		B23DF7EC5ACA026F15DF6F55 /* Y2Client.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1033FCE4A33F78A109FF482D /* Y2Client.cpp */; };
 		C8CA6FADF4040B65C7A1D4C6 /* Y2Client.iig in Sources */ = {isa = PBXBuildFile; fileRef = 33E5A98E961FFE7641C698F2 /* Y2Client.iig */; };
@@ -65,6 +66,7 @@
 		F1B644E0FB2AC3B3897E35D6 /* Y2Driver.iig */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.iig; path = Y2Driver.iig; sourceTree = "<group>"; };
 		F2175C96B900FFA9837C7E56 /* Y2Driver.dext */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.driver-extension"; path = Y2Driver.dext; sourceTree = BUILT_PRODUCTS_DIR; };
 		F4D4627A1323E1EB345745E1 /* CrumpetsiPad.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CrumpetsiPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FFB9F9EF50B3C53C559259B5 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -151,6 +153,7 @@
 			children = (
 				4CD0A78B26092A159070FA24 /* driver */,
 				86758C8257C04EE671CEFE82 /* Assets.xcassets */,
+				FFB9F9EF50B3C53C559259B5 /* PrivacyInfo.xcprivacy */,
 				B668EF0DB317960150C95DD1 /* Transfer.hpp */,
 			);
 			path = ipad;
@@ -268,6 +271,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FB8BE367D5E25AFB540FBCF1 /* Assets.xcassets in Resources */,
+				971B641B130DC77C1D0D9C4D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

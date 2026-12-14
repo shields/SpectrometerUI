@@ -30,6 +30,18 @@ Xcode's automatic signing creates the development profiles. If the iPad is not y
 
 TestFlight needs Apple’s distribution grant for **DriverKit** and **DriverKit USB Transport** covering the Y2’s CH340 (`0x1a86:0x7523`). Release builds sign the driver with `ipad/driver/Driver.entitlements`, which must match the USB entitlement Apple grants the team. The driver’s hardware matching rules are in `ipad/driver/Info.plist`. [Request DriverKit entitlements](https://developer.apple.com/system-extensions/)
 
+With the grant in place and an App Store Connect app record for `dev.msrl.crumpets`, upload from a clean checkout of `main`:
+
+```sh
+make ios-upload
+```
+
+This archives the iPad app and uploads it through the App Store Connect account signed in to Xcode. `make ios-archive` archives without uploading. The marketing version is `0.YYYYMMDD.N`, which `tools/gitcalver.sh` derives from the commit, and the build number is always 1, so each upload needs its own commit; to upload again without a code change, make an empty commit with `git commit --allow-empty`. If the export reports a signing mismatch, `IDEDistribution.verbose.log` in the export's log folder names the entitlement that differs.
+
+After App Store Connect processes the build, add it to an internal TestFlight group and install it from TestFlight on an M-series iPad with Developer Mode off. [Internal TestFlight testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers)
+
+`tools/gitcalver.sh` is a byte-identical copy of the `gitcalver.sh` asset of a [gitcalver release](https://github.com/gitcalver/sh/releases). To update it, replace it with a newer release's asset and record the release and its SHA-256 in the commit message.
+
 ## Read and save a measurement
 
 Connect the Y2 directly by USB, and turn on its driver in Settings → Apps → Crumpets. The app starts reading as soon as it finds the Y2, switches the Y2 to automatic exposure, and updates the Color Rendition and Metrics tabs with each reading. Tap a chart or the color vector graphic to see exact values; tap the same place again to hide them. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 stops with an error, the app waits until you tap **Resume** or connect the Y2 again. Tap **Save capture…** and choose a folder in Files. The app writes the selected reading and its report under `Captures/` in that folder.

@@ -12,6 +12,8 @@
 - `make mac` builds the macOS app, signed to run locally.
 - `make ipad-unsigned` builds the iPad app and driver without signing.
 - `make ipad` signs a development build. It needs `DEVELOPMENT_TEAM` in the gitignored `Config/Signing.local.xcconfig`. See `ipad/README.md`.
+- `make ios-archive` and `make ios-upload` archive and upload the iPad app for TestFlight, with the marketing version `0.YYYYMMDD.N` from `tools/gitcalver.sh`. They need a clean tree on `main`. `tools/gitcalver.sh` is vendored unchanged from a gitcalver release; never edit it.
+- The iPad app's `ipad/PrivacyInfo.xcprivacy` declares the required-reason APIs the app calls. After adding a call to one, such as `stat` or `UserDefaults`, check the Release binary with `nm -u` and update the manifest.
 
 ## Code conventions
 - **`Core.hpp`** includes the common std headers, declares `using namespace std;` and defines the shared types for every `ColorCore` file.

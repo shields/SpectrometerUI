@@ -20,6 +20,9 @@ settings:
     SWIFT_OBJC_INTEROP_MODE: objcxx
     CLANG_CXX_LANGUAGE_STANDARD: c++2b
     OTHER_SWIFT_FLAGS: $(inherited) -Xcc -std=c++2b
+    # Placeholders for local builds. `make ios-archive` sets the gitcalver
+    # version 0.YYYYMMDD.N and build number 1 for every target, so the app and
+    # its driver always match.
     MARKETING_VERSION: "0.0.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
@@ -39,6 +42,8 @@ targets:
         excludes:
           - "**/.claude"
       - path: ipad/Assets.xcassets
+      - path: ipad/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: CrumpetsKit
         product: Y2
