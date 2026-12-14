@@ -43,7 +43,6 @@ uv run --no-project --with colour-science --with scipy ctest --test-dir build/ai
 - Currently the only supported spectrometer is the Torchbearer device identified as "Y21B7W10034CCPD".
 
 ## Acknowledgements
-- The UI design is inspired by the [Flameeye](https://www.torchbearer.tech/support/download.html) software.
 - Special thanks to the [Torch-Bearer-Tools](https://github.com/ZoidTechnology/Torch-Bearer-Tools) project for reverse-engineering work on the communication protocol used by the Torchbearer device.
 
 ## Platform Status
@@ -52,12 +51,11 @@ The app runs on macOS and on iPads with an M-series chip. The [iPad guide](ipad/
 ## AI Contributions
 The following parts of the program were in large part written by AI and validated by comparing their outputs against the Python colour-science library:
 
-- CH341 libusb UART driver
 - Robertson (CCT)
 - Ohno 2013 (CCT)
-- Duv (including graph with shader)
-- CRI (partially including bars graph)
-- TM-30 (including bars graph)
+- Duv
+- CRI (partially)
+- TM-30
 - Dominant wavelength
 - Tests
 - Markdown files
