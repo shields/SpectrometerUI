@@ -1,0 +1,138 @@
+import Foundation
+
+public enum Capture {
+    /// Writes report.html, measurement.json, spectrum.csv and device-frame.bin into a new
+    /// subdirectory of `directory`/Captures, named after the capture time, and returns it. The files
+    /// are written to a hidden staging folder first and published with one rename, so a capture is
+    /// either complete or absent. Throws Y2Error on any failure.
+    public static func save(_ reading: Reading, to directory: URL) throws -> URL {
+        let samples = reading.samples
+        guard let first = samples.first, let last = samples.last else {
+            throw Y2Error("Only a live reading from a Y2 spectrometer can be saved as a capture")
+        }
+        let fileManager = FileManager.default
+        let captures = directory.appending(path: "Captures", directoryHint: .isDirectory)
+        do {
+            try fileManager.createDirectory(at: captures, withIntermediateDirectories: true)
+        } catch {
+            throw Y2Error("Unable to create the Captures folder")
+        }
+
+        var template = Array(captures.appending(path: ".capture-XXXXXX").path.utf8CString)
+        guard mkdtemp(&template) != nil else {
+            throw Y2Error(String(cString: strerror(errno)))
+        }
+        let staging = URL(
+            fileURLWithPath: String(decoding: template.dropLast().map { UInt8(bitPattern: $0) }, as: UTF8.self),
+            isDirectory: true)
+        var published = false
+        defer {
+            if !published {
+                try? fileManager.removeItem(at: staging)
+            }
+        }
+
+        var csv = "wavelength_nm,spectral_irradiance_W_m-2_nm-1\n"
+        var points = ""
+        let peak = samples.map(\.irradiance).max()!
+        let range = last.wavelength - first.wavelength
+        for sample in samples {
+            csv += CaptureFormat.roundTrip(sample.wavelength) + "," + CaptureFormat.roundTrip(sample.irradiance) + "\n"
+            let x = range > 0 ? 5 + 590 * (sample.wavelength - first.wavelength) / range : 5
+            let y = peak > 0 ? 145 - 140 * sample.irradiance / peak : 145
+            points += CaptureFormat.fixed(x, 3) + "," + CaptureFormat.fixed(y, 3) + " "
+        }
+        try write(Data(csv.utf8), "spectrum.csv", in: staging)
+        if !reading.raw.frame.isEmpty {
+            try write(Data(reading.raw.frame), "device-frame.bin", in: staging)
+        }
+        try write(Data(measurementJSON(reading).utf8), "measurement.json", in: staging)
+        try write(Data(CaptureReport.html(reading, spectrumPoints: points, peak: peak).utf8), "report.html", in: staging)
+
+        let name = CaptureFormat.folderStamp(reading.capturedAt) + "-"
+            + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(8)
+        guard chmod(staging.path, 0o755) == 0 else {
+            throw Y2Error("Unable to set the capture folder's permissions")
+        }
+        let destination = captures.appending(path: name, directoryHint: .isDirectory)
+        let source = staging.path
+        let target = destination.path
+        if renamex_np(source, target, UInt32(RENAME_EXCL)) != 0 {
+            // A volume format without an exclusive rename, such as exFAT or SMB, reports ENOTSUP.
+            let code = errno
+            var existing = stat()
+            guard code == ENOTSUP, lstat(target, &existing) != 0, rename(source, target) == 0 else {
+                throw Y2Error("Unable to publish the finished capture")
+            }
+        }
+        published = true
+        return destination
+    }
+
+    private static func write(_ bytes: Data, _ name: String, in directory: URL) throws {
+        do {
+            try bytes.write(to: directory.appending(path: name), options: .withoutOverwriting)
+        } catch {
+            throw Y2Error("\(name): \(error.localizedDescription)")
+        }
+    }
+
+    private static func measurementJSON(_ reading: Reading) -> String {
+        let samples = reading.samples
+        let exposure = reading.exposure
+        var metadata: [String: CaptureJSON] = [
+            "device": .string(reading.device),
+            "measured_at_utc": .string(CaptureFormat.iso(reading.capturedAt)),
+            "exposure_ms": exposure.milliseconds > 0 ? .number((exposure.milliseconds * 1000).rounded() / 1000) : .null,
+            "exposure_mode": .string(CaptureReport.exposureModeName(exposure.mode)),
+            "exposure_status": .string(CaptureReport.exposureStatusName(exposure.status)),
+            "samples": .integer(samples.count),
+            "first_nm": .number(samples.first!.wavelength),
+            "last_nm": .number(samples.last!.wavelength),
+        ]
+
+        var statuses: (tm30: String, metrics: String) = ("ok", "ok")
+        if case .unavailable = reading.tm30 {
+            statuses.tm30 = Analyzer.statusNames(of: reading.raw).tm30
+        }
+        if case .unavailable = reading.metrics {
+            statuses.metrics = Analyzer.statusNames(of: reading.raw).metrics
+        }
+
+        var tm30: [String: CaptureJSON] = ["status": .string(statuses.tm30)]
+        if case .available(let report) = reading.tm30 {
+            tm30["rf"] = .number(report.rf)
+            tm30["rg"] = .number(report.rg)
+            tm30["cct"] = .number(report.cct)
+            tm30["duv"] = .number(report.duv)
+            tm30["cri_ra"] = .number(report.ra)
+            tm30["cri_r"] = .array(report.cri.map { .number($0.r) })
+        }
+        metadata["tm30"] = .object(tm30)
+
+        var light: [String: CaptureJSON] = ["status": .string(statuses.metrics)]
+        if case .available(let metrics) = reading.metrics {
+            light["first_nm"] = .number(metrics.minNm)
+            light["last_nm"] = .number(metrics.maxNm)
+            light["illuminance_lx"] = .number(metrics.illuminance)
+            light["irradiance_W_m-2"] = .number(metrics.irradiance)
+            light["x"] = .number(metrics.x)
+            light["y"] = .number(metrics.y)
+            light["u_prime"] = .number(metrics.u)
+            light["v_prime"] = .number(metrics.v)
+            light["cct_K"] = metrics.cct.map { .number($0) } ?? .null
+            light["duv"] = metrics.cct != nil ? .number(metrics.duv ?? 0) : .null
+            light["peak_nm"] = .number(metrics.peakWavelength)
+            light["dominant_nm"] = metrics.dominantWavelength.map { .number($0) } ?? .null
+            light["sp_ratio"] = .number(metrics.spRatio)
+            light["melanopic_edi_lx"] = .number(metrics.melanopicEdi)
+            light["melanopic_der"] = .number(metrics.melanopicDer)
+            light["blue_light_hazard_W_m-2"] = .number(metrics.blueLightHazard)
+            light["blue_light_hazard_efficacy_W_lm-1"] = .number(metrics.blueLightEfficacy)
+            light["par_W_m-2"] = .number(metrics.par)
+            light["ppfd_umol_m-2_s-1"] = .number(metrics.ppfd)
+        }
+        metadata["metrics"] = .object(light)
+        return CaptureJSON.object(metadata).serialized()
+    }
+}

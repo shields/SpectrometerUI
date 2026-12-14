@@ -7,12 +7,28 @@ let package = Package(
     platforms: [.macOS("15.0"), .iOS("18.0")],
     products: [
         .library(name: "ColorCore", targets: ["ColorCore"]),
+        .library(name: "Y2", targets: ["Y2"]),
     ],
     targets: [
         .target(
             name: "ColorCore",
             publicHeadersPath: "include",
             cxxSettings: [.unsafeFlags(["-Wsign-compare"])]
+        ),
+        .target(
+            name: "CY2IOKit",
+            linkerSettings: [.linkedFramework("IOKit")]
+        ),
+        .target(
+            name: "Y2",
+            dependencies: ["ColorCore", "CY2IOKit"],
+            exclude: ["API.md"],
+            swiftSettings: [.interoperabilityMode(.Cxx)]
+        ),
+        .testTarget(
+            name: "Y2Tests",
+            dependencies: ["Y2"],
+            swiftSettings: [.interoperabilityMode(.Cxx)]
         ),
         .testTarget(
             name: "ColorCoreTests",
