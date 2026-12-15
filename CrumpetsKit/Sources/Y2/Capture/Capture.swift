@@ -4,7 +4,7 @@
 import Foundation
 
 public enum Capture {
-    /// Writes report.html, measurement.json, spectrum.csv and device-frame.bin into a new
+    /// Writes report.html, measurement.json, spectrum.spdx and device-frame.bin into a new
     /// subdirectory of `directory`/Captures, named after the capture time, and returns it. The files
     /// are written to a hidden staging folder first and published with one rename, so a capture is
     /// either complete or absent. Throws Y2Error on any failure.
@@ -12,6 +12,9 @@ public enum Capture {
         let samples = reading.samples
         guard let first = samples.first, let last = samples.last else {
             throw Y2Error("Only a live reading from a Y2 spectrometer can be saved as a capture")
+        }
+        guard samples.allSatisfy({ $0.wavelength.isFinite && $0.irradiance.isFinite }) else {
+            throw Y2Error("The reading has a sample that is not a finite number")
         }
         let fileManager = FileManager.default
         let captures = directory.appending(path: "Captures", directoryHint: .isDirectory)
@@ -35,17 +38,15 @@ public enum Capture {
             }
         }
 
-        var csv = "wavelength_nm,spectral_irradiance_W_m-2_nm-1\n"
         var points = ""
         let peak = samples.map(\.irradiance).max()!
         let range = last.wavelength - first.wavelength
         for sample in samples {
-            csv += CaptureFormat.roundTrip(sample.wavelength) + "," + CaptureFormat.roundTrip(sample.irradiance) + "\n"
             let x = range > 0 ? 5 + 590 * (sample.wavelength - first.wavelength) / range : 5
             let y = peak > 0 ? 145 - 140 * sample.irradiance / peak : 145
             points += CaptureFormat.fixed(x, 3) + "," + CaptureFormat.fixed(y, 3) + " "
         }
-        try write(Data(csv.utf8), "spectrum.csv", in: staging)
+        try write(Data(spectralDocument(reading).utf8), "spectrum.spdx", in: staging)
         if !reading.raw.frame.isEmpty {
             try write(Data(reading.raw.frame), "device-frame.bin", in: staging)
         }
@@ -78,6 +79,40 @@ public enum Capture {
         } catch {
             throw Y2Error("\(name): \(error.localizedDescription)")
         }
+    }
+
+    /// The spectrum as an ANSI/IES TM-27-20 SPDX document of spectral irradiance in W/(m2 nm).
+    private static func spectralDocument(_ reading: Reading) -> String {
+        let exposure = reading.exposure
+        var exposureParts = [String]()
+        if exposure.milliseconds > 0 && exposure.milliseconds.isFinite {
+            exposureParts.append(exposure.timeText)
+        }
+        let mode = CaptureReport.exposureModeName(exposure.mode)
+        if !mode.isEmpty {
+            exposureParts.append(mode)
+        }
+        exposureParts.append("status " + CaptureReport.exposureStatusName(exposure.status))
+        let comments = "Exposure: " + exposureParts.joined(separator: ", ") + "."
+        var xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <IESTM2714 xmlns="http://www.ies.org/iestm2714" version="1.0">
+                <Header>
+                    <Description>Spectral irradiance measured with a Torch Bearer Y2 spectrometer</Description>
+                    <DocumentCreator>Crumpets</DocumentCreator>
+                    <MeasurementEquipment>Torch Bearer Y2 spectrometer, device ID \(CaptureFormat.xmlEscaped(reading.device))</MeasurementEquipment>
+                    <DocumentCreationDate>\(CaptureFormat.isoSeconds(reading.capturedAt))</DocumentCreationDate>
+                    <Comments>\(CaptureFormat.xmlEscaped(comments))</Comments>
+                </Header>
+                <SpectralDistribution>
+                    <SpectralQuantity>irradiance</SpectralQuantity>
+
+            """
+        for sample in reading.samples {
+            xml += "        <SpectralData wavelength=\"\(CaptureFormat.decimal(sample.wavelength))\">"
+                + CaptureFormat.decimal(sample.irradiance) + "</SpectralData>\n"
+        }
+        return xml + "    </SpectralDistribution>\n</IESTM2714>\n"
     }
 
     private static func measurementJSON(_ reading: Reading) -> String {

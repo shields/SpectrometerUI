@@ -62,8 +62,9 @@ extension SerializedTests {
             let html = try CaptureSupport.read("report.html", in: capture)
             #expect(html.contains("between 340 and 1000 nm"))
             #expect(CaptureSupport.count("<figure", in: html) == 7)
-            let csv = try CaptureSupport.read("spectrum.csv", in: capture)
-            #expect(csv.split(separator: "\n").count == 662)
+            let document = try SpectralDocument(capture.appending(path: "spectrum.spdx"))
+            #expect(document.data.count == 661)
+            #expect(document.text["MeasurementEquipment"] == "Torch Bearer Y2 spectrometer, device ID \(deviceID)")
         }
     }
 }

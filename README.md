@@ -35,7 +35,7 @@ On the Mac, hover over a chart or the color vector graphic to see exact values; 
 
 **Save capture…** freezes the displayed reading for export while acquisition continues. In the folder you choose, each capture gets its own folder under `Captures/` with:
 
-- `spectrum.csv`: the full spectrum.
+- `spectrum.spdx`: the full spectrum as spectral irradiance in W/(m²·nm), in the ANSI/IES TM-27-20 SPDX format, which the [IES Spectral Calculator](https://ies.org/standards/standards-toolbox/tm-30-spectral-calculator/) imports.
 - `device-frame.bin`: the frame exactly as the Y2 sent it.
 - `measurement.json`: the exposure, the timestamp and the computed values, including the TM-30 values per hue bin and per sample and the design intent levels.
 - `report.html`: a self-contained copy of both tabs.

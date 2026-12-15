@@ -69,3 +69,71 @@ enum CaptureSupport {
         text.components(separatedBy: needle).count - 1
     }
 }
+
+/// The parts of a TM-27 SPDX document that the capture tests check, read with XMLParser so that a document that is
+/// not well-formed XML fails.
+struct SpectralDocument {
+    var root = ""
+    var namespace = ""
+    var version = ""
+    /// The element names in document order, with a run of SpectralData elements as one.
+    var elements: [String] = []
+    var text: [String: String] = [:]
+    var data: [(wavelength: String, value: String)] = []
+
+    init(_ url: URL) throws {
+        let parser = try #require(XMLParser(contentsOf: url))
+        let delegate = Delegate()
+        parser.delegate = delegate
+        parser.shouldProcessNamespaces = true
+        guard parser.parse() else {
+            throw parser.parserError ?? CocoaError(.fileReadCorruptFile)
+        }
+        root = delegate.root
+        namespace = delegate.namespace
+        version = delegate.version
+        elements = delegate.elements
+        text = delegate.text
+        data = delegate.data
+    }
+
+    private final class Delegate: NSObject, XMLParserDelegate {
+        var root = ""
+        var namespace = ""
+        var version = ""
+        var elements: [String] = []
+        var text: [String: String] = [:]
+        var data: [(wavelength: String, value: String)] = []
+        private var current = ""
+        private var wavelength: String?
+
+        func parser(
+            _ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
+            attributes: [String: String] = [:]
+        ) {
+            if root.isEmpty {
+                root = name
+                namespace = namespaceURI ?? ""
+                version = attributes["version"] ?? ""
+            }
+            if name != "SpectralData" || elements.last != name {
+                elements.append(name)
+            }
+            current = ""
+            wavelength = name == "SpectralData" ? attributes["wavelength"] : nil
+        }
+
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            current += string
+        }
+
+        func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+            if name == "SpectralData" {
+                data.append((wavelength ?? "", current))
+            } else if text[name] == nil {
+                text[name] = current
+            }
+            current = ""
+        }
+    }
+}

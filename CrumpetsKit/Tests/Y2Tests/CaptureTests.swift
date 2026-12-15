@@ -25,13 +25,26 @@ struct CaptureTests {
 
         #expect(try Data(contentsOf: capture.appending(path: "device-frame.bin")) == Data(CaptureSupport.frame(first: 1000)))
 
-        let lines = try CaptureSupport.read("spectrum.csv", in: capture).split(separator: "\n", omittingEmptySubsequences: false)
-        #expect(lines.count == 663, "header, 661 rows and the empty piece after the final newline")
-        #expect(lines.first == "wavelength_nm,spectral_irradiance_W_m-2_nm-1")
-        for index in 0..<661 {
-            let fields = lines[index + 1].split(separator: ",")
-            #expect(Double(fields[0]) == Double(340 + index))
-            #expect(Double(fields[1]) == CaptureSupport.irradiance(1000 + index))
+        let document = try SpectralDocument(capture.appending(path: "spectrum.spdx"))
+        #expect(document.root == "IESTM2714")
+        #expect(document.namespace == "http://www.ies.org/iestm2714")
+        #expect(document.version == "1.0")
+        #expect(
+            document.elements == [
+                "IESTM2714", "Header", "Description", "DocumentCreator", "MeasurementEquipment", "DocumentCreationDate",
+                "Comments", "SpectralDistribution", "SpectralQuantity", "SpectralData",
+            ], "the TM-27 schema fixes the order of the elements")
+        #expect(document.text["Description"] == "Spectral irradiance measured with a Torch Bearer Y2 spectrometer")
+        #expect(document.text["DocumentCreator"] == "Crumpets")
+        #expect(document.text["MeasurementEquipment"] == "Torch Bearer Y2 spectrometer, device ID \(CaptureSupport.device)")
+        #expect(document.text["DocumentCreationDate"] == "2026-01-02T03:04:05Z")
+        #expect(document.text["Comments"] == "Exposure: 30 ms, \(mode == .automatic ? "automatic" : "manual"), status NORMAL.")
+        #expect(document.text["SpectralQuantity"] == "irradiance")
+        #expect(document.data.count == 661)
+        for (index, point) in document.data.enumerated() {
+            #expect(point.wavelength == "\(340 + index)")
+            #expect(Double(point.value) == CaptureSupport.irradiance(1000 + index))
+            #expect(!point.value.contains("e"), "xsd:decimal has no exponent: \(point.value)")
         }
 
         let meta = try CaptureSupport.json(capture)
@@ -228,6 +241,56 @@ struct CaptureTests {
                 }
 
                 """)
+    }
+
+    @Test func spectralDocumentEscapesTheDeviceIDAndKeepsItWellFormed() throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let capture = try Capture.save(
+            CaptureSupport.reading(mode: .unknown, device: "Y2<&>\u{01}\u{1F}\rx", milliseconds: 0.4), to: directory)
+        let document = try SpectralDocument(capture.appending(path: "spectrum.spdx"))
+        #expect(document.text["MeasurementEquipment"] == "Torch Bearer Y2 spectrometer, device ID Y2<&>\u{FFFD}\u{FFFD}\rx")
+        #expect(document.text["Comments"] == "Exposure: <1 ms, status NORMAL.")
+        #expect(document.data.count == 661)
+    }
+
+    @Test func xmlTextEscapesMarkupAndReplacesTheCharactersXMLForbids() {
+        #expect(CaptureFormat.xmlEscaped("a<b>&\"c'") == "a&lt;b&gt;&amp;\"c'")
+        #expect(CaptureFormat.xmlEscaped("\t\n\r") == "\t\n&#13;")
+        #expect(CaptureFormat.xmlEscaped("\u{00}\u{0B}\u{1F}\u{FFFE}\u{FFFF}") == String(repeating: "\u{FFFD}", count: 5))
+        #expect(CaptureFormat.xmlEscaped("\u{7F}\u{85}\u{FF}\u{FFFD}\u{1F600}") == "\u{7F}\u{85}\u{FF}\u{FFFD}\u{1F600}")
+    }
+
+    @Test func spectralDocumentWritesValuesBelowOneTenThousandthWithoutAnExponent() throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let capture = try Capture.save(CaptureSupport.reading(first: 0), to: directory)
+        let document = try SpectralDocument(capture.appending(path: "spectrum.spdx"))
+        #expect(document.data.count == 661)
+        for (index, point) in document.data.enumerated() {
+            #expect(Double(point.value) == CaptureSupport.irradiance(index))
+            #expect(point.value.allSatisfy { ("0"..."9").contains($0) || $0 == "." }, "xsd:decimal has no exponent: \(point.value)")
+        }
+    }
+
+    @Test func captureRejectsASampleThatIsNotFinite() throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var samples = CaptureSupport.samples(first: 1000)
+        samples[5] = Sample(wavelength: samples[5].wavelength, irradiance: .nan)
+        #expect(throws: Y2Error("The reading has a sample that is not a finite number")) {
+            try Capture.save(CaptureSupport.reading(samples: samples), to: directory)
+        }
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "Captures").path))
+    }
+
+    @Test(arguments: [
+        (0.0, "0"), (30.0, "30"), (340.0, "340"), (1e-5, "0.00001"), (1.5e-7, "0.00000015"), (1e21, "1000000000000000000000"),
+        (0.1 + 0.2, "0.30000000000000004"), (-2.5, "-2.5"),
+    ])
+    func decimalTextHasNoExponent(value: Double, text: String) {
+        #expect(CaptureFormat.decimal(value) == text)
+        #expect(Double(text) == value)
     }
 
     @Test(arguments: [

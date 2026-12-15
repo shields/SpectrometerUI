@@ -29,13 +29,20 @@ enum CaptureFormat {
         String(format: "%g", value)
     }
 
-    /// 17 significant digits, enough to round-trip a double.
-    static func roundTrip(_ value: Double) -> String {
-        String(format: "%.17g", value)
+    /// The shortest digits that read back as the same double, in exponent form below 1e-4 and from 1e21. The value
+    /// must be finite.
+    static func shortest(_ value: Double) -> String {
+        shortest(value, exponentForm: true)
     }
 
-    /// The shortest digits that read back as the same double, in exponent form below 1e-4 and from 1e21.
-    static func shortest(_ value: Double) -> String {
+    /// The shortest digits that read back as the same double, never in exponent form, as xsd:decimal requires. The
+    /// value must be finite.
+    static func decimal(_ value: Double) -> String {
+        shortest(value, exponentForm: false)
+    }
+
+    private static func shortest(_ value: Double, exponentForm: Bool) -> String {
+        precondition(value.isFinite, "only a finite number has decimal digits")
         if value == 0 {
             return value.sign == .minus ? "-0" : "0"
         }
@@ -55,7 +62,7 @@ enum CaptureFormat {
         }
         let sign = value < 0 ? "-" : ""
         let pointPosition = exponent + 1
-        if pointPosition <= -4 || pointPosition > 21 {
+        if exponentForm && (pointPosition <= -4 || pointPosition > 21) {
             let mantissa = digits.count > 1 ? "\(digits.first!).\(digits.dropFirst())" : digits
             let magnitude = String(format: "%02d", abs(exponent))
             return "\(sign)\(mantissa)e\(exponent < 0 ? "-" : "+")\(magnitude)"
@@ -86,6 +93,32 @@ enum CaptureFormat {
             }
         }
         return result
+    }
+
+    /// Text for XML element content: the markup characters escaped, a carriage return written as a character
+    /// reference, because a parser reads a literal one as a line feed, and each character that XML 1.0 forbids, such
+    /// as a control character from a device ID, replaced with U+FFFD.
+    static func xmlEscaped(_ text: String) -> String {
+        var result = ""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "&": result += "&amp;"
+            case "<": result += "&lt;"
+            case ">": result += "&gt;"
+            case "\r": result += "&#13;"
+            case "\t", "\n": result.unicodeScalars.append(scalar)
+            case _ where scalar.value < 0x20 || scalar.value == 0xFFFE || scalar.value == 0xFFFF:
+                result += "\u{FFFD}"
+            default: result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
+    }
+
+    /// ISO 8601 in UTC to the second, such as 2026-01-02T03:04:05Z: the XML dateTime form ANSI/IES TM-27-20 shows.
+    static func isoSeconds(_ date: Date) -> String {
+        let (c, _) = components(date)
+        return String(format: "%04d-%02d-%02dT%02d:%02d:%02dZ", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!)
     }
 
     private static func components(_ date: Date) -> (DateComponents, Int) {
