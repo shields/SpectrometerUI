@@ -1,5 +1,8 @@
 // swift-tools-version: 6.4
 
+// SPDX-FileCopyrightText: © 2026 Michael Shields
+// SPDX-License-Identifier: BSD-3-Clause
+
 import PackageDescription
 
 let package = Package(

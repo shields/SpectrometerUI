@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Michael Shields
+// SPDX-License-Identifier: BSD-3-Clause
+
 import Dispatch
 import Foundation
 import Synchronization

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: © 2026 Michael Shields
+# SPDX-License-Identifier: BSD-3-Clause
+
 .PHONY: check icon ios-archive ios-upload ipad ipad-install ipad-unsigned mac no-qt project test
 
 .DELETE_ON_ERROR:

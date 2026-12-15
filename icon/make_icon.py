@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: © 2026 Michael Shields
+# SPDX-License-Identifier: BSD-3-Clause
+
 """Generate the Crumpets app icon: a spectrum-topped crumpet in three-quarter view.
 
 Usage: python3 -I make_icon.py OUTPUT_DIRECTORY

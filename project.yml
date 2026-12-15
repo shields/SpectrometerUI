@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: © 2026 Michael Shields
+# SPDX-License-Identifier: BSD-3-Clause
+
 # XcodeGen spec for Crumpets.xcodeproj, which is committed. Regenerate it with
 # `make project` after changing this file. The team ID lives in the gitignored
 # Config/Signing.local.xcconfig.

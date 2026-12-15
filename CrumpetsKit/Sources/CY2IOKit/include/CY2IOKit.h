@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Michael Shields
+// SPDX-License-Identifier: BSD-3-Clause
+
 #ifndef CY2IOKit_h
 #define CY2IOKit_h
 

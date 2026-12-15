@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Błażej Szczygieł <mumei6102@gmail.com>
+// SPDX-FileCopyrightText: © 2026 Michael Shields
 // SPDX-License-Identifier: BSD-3-Clause
 
 import Foundation

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Michael Shields
+// SPDX-License-Identifier: BSD-3-Clause
+
 import Foundation
 
 /// The self-contained report.html of a capture: inline SVG, no scripts, no external references.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Michael Shields
+// SPDX-License-Identifier: BSD-3-Clause
+
 import Foundation
 
 /// A byte pipe to a Y2. A session makes every call, close() included, on its own thread. An

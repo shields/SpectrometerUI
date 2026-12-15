@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Michael Shields
+// SPDX-License-Identifier: BSD-3-Clause
+
 #include "Tm30Report.hpp"
 #include "CieXyz1931TwoDegData.hpp"
 #include "DataSeqIterp.hpp"

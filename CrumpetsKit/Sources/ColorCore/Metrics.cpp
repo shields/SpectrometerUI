@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Michael Shields
+// SPDX-License-Identifier: BSD-3-Clause
+
 #include "Metrics.hpp"
 #include "CieXyz1931TwoDegData.hpp"
 
