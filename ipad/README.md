@@ -28,7 +28,7 @@ Xcode's automatic signing creates the development profiles. If the iPad is not y
 
 ## TestFlight with Developer Mode off
 
-TestFlight needs Apple’s distribution grant for **DriverKit** and **DriverKit USB Transport** covering the Y2’s CH340 (`0x1a86:0x7523`). Release builds sign the driver with `ipad/driver/Driver.entitlements`, which must match the USB entitlement Apple grants the team. The driver’s hardware matching rules are in `ipad/driver/Info.plist`. [Request DriverKit entitlements](https://developer.apple.com/system-extensions/)
+TestFlight needs Apple’s distribution grant for **DriverKit** and **DriverKit USB Transport** covering the vendor ID of the Y2’s CH340, `0x1a86` (6790). Once Apple grants them, enable both under **Additional Capabilities** on the driver’s App ID, `dev.msrl.crumpets.driver`; until then, the App Store profile that Xcode makes for the driver lacks them and the export fails. Release builds sign the driver with `ipad/driver/Driver.entitlements`, which must match the USB entitlement in that profile: the vendor ID alone. The driver’s hardware matching rules, which also name the CH340’s product ID (`0x7523`), are in `ipad/driver/Info.plist`. [Request DriverKit entitlements](https://developer.apple.com/system-extensions/)
 
 With the grant in place and an App Store Connect app record for `dev.msrl.crumpets`, upload from a clean checkout of `main`:
 
