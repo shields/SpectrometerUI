@@ -64,6 +64,7 @@ targets:
       - path: Crumpets
         excludes:
           - "**/.claude"
+      - path: mac/Assets.xcassets
     dependencies:
       - package: CrumpetsKit
         product: Y2
@@ -71,6 +72,7 @@ targets:
       base:
         PRODUCT_NAME: Crumpets
         PRODUCT_BUNDLE_IDENTIFIER: dev.msrl.crumpets
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         CODE_SIGN_IDENTITY: "-"

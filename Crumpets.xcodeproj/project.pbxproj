@@ -19,6 +19,7 @@
 		971B641B130DC77C1D0D9C4D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FFB9F9EF50B3C53C559259B5 /* PrivacyInfo.xcprivacy */; };
 		9D3E431415C1823DAF0649D6 /* Y2 in Frameworks */ = {isa = PBXBuildFile; productRef = 4ACB54BD6575D65B957CFC65 /* Y2 */; };
 		B23DF7EC5ACA026F15DF6F55 /* Y2Client.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1033FCE4A33F78A109FF482D /* Y2Client.cpp */; };
+		C1E89810EF0D51540BB895C6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A70AFAAFEBE8C1F9B1842CCD /* Assets.xcassets */; };
 		C8CA6FADF4040B65C7A1D4C6 /* Y2Client.iig in Sources */ = {isa = PBXBuildFile; fileRef = 33E5A98E961FFE7641C698F2 /* Y2Client.iig */; };
 		EE782C5542B21ABE86853337 /* Y2Driver.dext in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = F2175C96B900FFA9837C7E56 /* Y2Driver.dext */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EFEDBF3CE814081DA2C97387 /* Y2 in Frameworks */ = {isa = PBXBuildFile; productRef = 933F466FE16103D326CDF010 /* Y2 */; };
@@ -59,6 +60,7 @@
 		86758C8257C04EE671CEFE82 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A0B6B0B111B177EEB8ACB157 /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
 		A2FE40379E89086FC90A2A79 /* Instrument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument.swift; sourceTree = "<group>"; };
+		A70AFAAFEBE8C1F9B1842CCD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B062A21E7BF588220766D777 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		B668EF0DB317960150C95DD1 /* Transfer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Transfer.hpp; sourceTree = "<group>"; };
 		C7430DF2A556DD330D372EA7 /* CrumpetsMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CrumpetsMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -117,9 +119,18 @@
 				E0892EF36C8355B3D6FE835F /* Config */,
 				221843ECE60BAE1DF7ACC4B2 /* Crumpets */,
 				F6263334B61CB30375519843 /* ipad */,
+				A7A0A1A4713C1F5DF9258D1A /* mac */,
 				ACEF9BD52392EED344A7BE49 /* Packages */,
 				E3E6F7523B08307FCEB35E47 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		A7A0A1A4713C1F5DF9258D1A /* mac */ = {
+			isa = PBXGroup;
+			children = (
+				A70AFAAFEBE8C1F9B1842CCD /* Assets.xcassets */,
+			);
+			path = mac;
 			sourceTree = "<group>";
 		};
 		ACEF9BD52392EED344A7BE49 /* Packages */ = {
@@ -206,6 +217,7 @@
 			buildConfigurationList = CFF68D11DA2A9EE7AEDB75B5 /* Build configuration list for PBXNativeTarget "CrumpetsMac" */;
 			buildPhases = (
 				E52352725912F93DEE5AF475 /* Sources */,
+				18D87AC1F5A182B4DF3D5436 /* Resources */,
 				ACCF6C07F112D77B360DEAE5 /* Frameworks */,
 			);
 			buildRules = (
@@ -266,6 +278,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		18D87AC1F5A182B4DF3D5436 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1E89810EF0D51540BB895C6 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7E00CA94CD5D720275B407A9 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;

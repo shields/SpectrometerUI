@@ -1,4 +1,4 @@
-.PHONY: check ios-archive ios-upload ipad ipad-install ipad-unsigned mac no-qt project test
+.PHONY: check icon ios-archive ios-upload ipad ipad-install ipad-unsigned mac no-qt project test
 
 .DELETE_ON_ERROR:
 
@@ -13,6 +13,36 @@ DEVICE ?=
 
 project:
 	xcodegen generate --spec project.yml
+
+# Needs uv, rsvg-convert (librsvg) and ImageMagick. The App Store rejects an
+# iPad icon with an alpha channel, so the light icon is flattened; the dark and
+# tinted icons keep their transparency, which the system fills. The Mac icon is
+# the light icon on the macOS icon grid: an 824-pixel rounded square in a
+# 1024-pixel canvas, with a drop shadow.
+ICON_SVG := build/icon
+IPAD_ICON := ipad/Assets.xcassets/AppIcon.appiconset
+MAC_ICON := mac/Assets.xcassets/AppIcon.appiconset
+PNG_OUT := -strip -define png:exclude-chunks=date,time
+icon:
+	@set -eu; \
+	rm -rf $(ICON_SVG); \
+	mkdir -p $(ICON_SVG); \
+	uv run --no-project --python '>=3.12' python -I icon/make_icon.py $(ICON_SVG); \
+	for variant in light dark tinted; do \
+	  rsvg-convert -w 1024 -h 1024 $(ICON_SVG)/$$variant.svg -o $(ICON_SVG)/$$variant.png; \
+	done; \
+	magick $(ICON_SVG)/light.png -background black -alpha remove -alpha off $(PNG_OUT) PNG24:$(IPAD_ICON)/AppIcon.png; \
+	magick $(ICON_SVG)/dark.png $(PNG_OUT) PNG32:$(IPAD_ICON)/AppIcon-Dark.png; \
+	magick $(ICON_SVG)/tinted.png $(PNG_OUT) PNG32:$(IPAD_ICON)/AppIcon-Tinted.png; \
+	magick \( $(ICON_SVG)/light.png -resize 824x824 -alpha set \) \
+	  \( -size 824x824 xc:none -fill white -draw "roundrectangle 0,0,823,823,185,185" -alpha set \) \
+	  -compose DstIn -composite +repage -write mpr:square +delete \
+	  -size 1024x1024 xc:none -gravity center \
+	  \( mpr:square -background black -shadow 35x12 +repage \) -geometry +0+12 -compose over -composite \
+	  mpr:square -geometry +0+0 -composite $(ICON_SVG)/mac.png; \
+	for size in 16 32 64 128 256 512 1024; do \
+	  magick $(ICON_SVG)/mac.png -resize $${size}x$${size} $(PNG_OUT) PNG32:$(MAC_ICON)/icon_$$size.png; \
+	done
 
 test:
 	cd CrumpetsKit && swift test
