@@ -50,7 +50,7 @@ extension Color {
             if ports.isEmpty { return "Looking for the Y2" }
             if port.isEmpty { return "Choose the Y2's serial port" }
             #else
-            if ports.isEmpty { return driverSetting == .off ? "Turn on the Y2 driver" : "Connect the Y2" }
+            if ports.isEmpty { return driverSetting == .off ? "Turn on the Y2 Spectrometer driver" : "Connect the Y2" }
             #endif
             return "Waiting for the Y2"
         }
@@ -60,13 +60,16 @@ extension Color {
     var noDeviceAdvice: String {
         switch driverSetting {
         case .off:
-            "Turn on the Y2 driver in Settings → Apps → Crumpets. If the Y2 is connected, unplug it and plug it in again."
+            """
+            Turn on the Y2 Spectrometer driver in Settings → Apps → Crumpets. If the Y2 is connected, unplug it and \
+            plug it in again.
+            """
         case .on:
             "Connect the Y2. If it is connected, unplug it and plug it in again."
         case .unknown:
             """
-            Connect the Y2. If it is connected, turn on its driver in Settings → Apps → Crumpets, then unplug the Y2 \
-            and plug it in again. The driver needs an iPad with an M1 or later chip.
+            Connect the Y2. If it is connected, turn on its driver, Y2 Spectrometer, in Settings → Apps → Crumpets, \
+            then unplug the Y2 and plug it in again. The driver needs an iPad with an M1 or later chip.
             """
         }
     }

@@ -29,8 +29,8 @@ public enum DriverSetting: Sendable, Equatable {
 
 public enum Discovery {
     static let driverMissingText = """
-        Connect the Y2 and turn on its driver in Settings → Apps → Crumpets. If both are done, unplug the Y2 and plug \
-        it in again.
+        Connect the Y2 and turn on its driver, Y2 Spectrometer, in Settings → Apps → Crumpets. If both are done, \
+        unplug the Y2 and plug it in again.
         """
 
     /// Why the app cannot reach a Y2 where it runs, or nil when nothing rules it out. The iPad app reaches the Y2
@@ -49,14 +49,24 @@ public enum Discovery {
         return nil
     }
 
-    /// Asks the system whether the app's Y2Driver is turned on in Settings. It waits for the system's answer, so
-    /// call it off the main actor. The answer only explains why no Y2 is found: a driver that is on does not run
-    /// until a Y2 is plugged in, and may need the Y2 replugged after it is turned on.
+    /// Asks the system whether the app's driver extension is turned on in Settings. It waits for the system's
+    /// answer, so call it off the main actor. The answer only explains why no Y2 is found: a driver that is on does
+    /// not run until a Y2 is plugged in, and may need the Y2 replugged after it is turned on.
     public static func driverSetting() -> DriverSetting {
         #if os(iOS)
-            let dext = Bundle.main.bundleURL.appending(path: "SystemExtensions/Y2Driver.dext")
-            guard let app = Bundle.main.bundleIdentifier, let driver = Bundle(url: dext)?.bundleIdentifier else {
-                return .unknown(failure: "No bundle identifier for the app or for \(dext.path)")
+            let folder = Bundle.main.bundleURL.appending(path: "SystemExtensions")
+            let dexts: [URL]
+            do {
+                dexts = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension == "dext" }
+            } catch {
+                return .unknown(failure: "Cannot list \(folder.path): \(error)")
+            }
+            guard dexts.count == 1, let app = Bundle.main.bundleIdentifier,
+                  let driver = Bundle(url: dexts[0])?.bundleIdentifier
+            else {
+                return .unknown(failure: "Expected one driver extension with a bundle identifier in \(folder.path), "
+                    + "found \(dexts.map(\.lastPathComponent))")
             }
             var failure = [CChar](repeating: 0, count: 1024)
             switch y2io_driver_setting(app, driver, &failure, failure.count) {
