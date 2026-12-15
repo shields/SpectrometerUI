@@ -370,7 +370,7 @@ func referenceTm30(_ spd: [Double]) throws -> Tm30Reference {
         sd = colour.SpectralDistribution(data[:, 1], data[:, 0])
         res = colour.quality.colour_fidelity_index(sd, additional_data=True, method='ANSI/IES TM-30-18')
         h = res.colorimetry_data[1].JMh[:, 2]
-        hues = np.radians([np.mean(h[res.bins == j]) for j in range(16)])
+        hues = np.radians(22.5 * np.arange(16) + 11.25)
         ref = np.column_stack([np.cos(hues), np.sin(hues)])
         test = ref + (res.averages_test - res.averages_reference) / res.average_norms[:, None]
         vals = [res.R_f, res.R_g, res.CCT, res.D_uv, *res.R_fs, *res.R_cs, *res.R_hs, *res.R_s, *h, *ref.ravel(), *test.ravel()]

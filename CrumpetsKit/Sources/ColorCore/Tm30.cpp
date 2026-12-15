@@ -12,7 +12,7 @@
 
 namespace Tm30 {
 
-// TM-30 (IES TM-30-18): colour fidelity (Rf) and gamut (Rg) calculations.
+// ANSI/IES TM-30-24: color fidelity (Rf) and gamut (Rg) calculations.
 // Reference illuminant: Planckian <4000K, blend 4000–5000K, D >5000K.
 // Uses CIE 1964 (10°), CIECAM02 and CAM02-UCS to compute Rf and Rg.
 
@@ -29,7 +29,7 @@ static XYZ spectrumToXYZ_10deg(const VisData &spd)
     return xyz;
 }
 
-// Reference illuminant selection per TM-30-18 (Planckian / blended / D-series)
+// Reference illuminant selection per ANSI/IES TM-30-24 (Planckian / blended / D-series)
 static VisData blackBodySpectrum(double T)
 {
     VisData spd(g_limitedVisSize);
@@ -50,7 +50,7 @@ static double computeY_10deg(const VisData &spd)
     return Y;
 }
 
-// Reference illuminant per CIE 2017 / TM-30-18:
+// Reference illuminant per CIE 2017 / ANSI/IES TM-30-24:
 // < 4000K: Planckian
 // 4000-5000K: linear blend of normalized Planckian and D-illuminant
 // > 5000K: D-illuminant
@@ -228,7 +228,7 @@ static CIECAM02_Result xyzToCIECAM02(XYZ xyz, const CIECAM02_Env &env)
     const double Gpa = adapt(Gp);
     const double Bpa = adapt(Bp);
 
-    // Opponent colour dimensions
+    // Opponent color dimensions
     const double a = Rpa - 12.0 * Gpa / 11.0 + Bpa / 11.0;
     const double b = (1.0 / 9.0) * (Rpa + Gpa - 2.0 * Bpa);
 
@@ -253,7 +253,7 @@ static CIECAM02_Result xyzToCIECAM02(XYZ xyz, const CIECAM02_Env &env)
     const double C = pow(t, 0.9) * sqrt(J / 100.0) *
                      pow(1.64 - pow(0.29, env.n), 0.73);
 
-    // Colourfulness
+    // Colorfulness
     const double M = C * pow(env.FL, 0.25);
 
     return {J, M, h};
@@ -411,7 +411,7 @@ optional<Details> analyze(const VisData &testSpd, double CCT)
     double sumDeltaE = 0.0;
 
     array<Entry, BIN_COUNT> sumTest{}, sumRef{};
-    array<double, BIN_COUNT> binSumDeltaE{}, binSumHue{};
+    array<double, BIN_COUNT> binSumDeltaE{};
     auto &binCount = details.binCount;
     for (int s = 0; s < Tm30Data::CES_COUNT; ++s)
     {
@@ -438,7 +438,6 @@ optional<Details> analyze(const VisData &testSpd, double CCT)
 
         const int bin = static_cast<int>(floor(camRef.h / 22.5)) % BIN_COUNT;
         binSumDeltaE[bin] += dE;
-        binSumHue[bin] += camRef.h;
         binCount[bin]++;
         sumTest[bin].first += ucsTest.ap;
         sumTest[bin].second += ucsTest.bp;
@@ -472,17 +471,52 @@ optional<Details> analyze(const VisData &testSpd, double CCT)
         details.rcsHj[bin] = 100.0 * (da * cos(theta) + db * sin(theta)) / norm;
         details.rhsHj[bin] = (-da * sin(theta) + db * cos(theta)) / norm;
 
-        const double meanHue = binSumHue[bin] / n * numbers::pi / 180.0;
-        details.cvgReference[bin] = {cos(meanHue), sin(meanHue)};
-        details.cvgTest[bin] = {cos(meanHue) + da / norm, sin(meanHue) + db / norm};
+        const double center = (22.5 * bin + 11.25) * numbers::pi / 180.0;
+        details.cvgReference[bin] = {cos(center), sin(center)};
+        details.cvgTest[bin] = {cos(center) + da / norm, sin(center) + db / norm};
     }
 
     const double areaTest = polygonArea(avgTest);
     const double areaRef = polygonArea(avgRef);
     details.rg = (areaRef > 0.0) ? 100.0 * areaTest / areaRef : 0.0;
 
+    details.designIntent = designIntent(details.rf, details.rg, details.rcsHj[0], binCount[0] > 0 ? details.rfHj[0] : nan);
+
     details.reference = std::move(refSpd);
     return details;
+}
+
+DesignIntent designIntent(double rf, double rg, double rcsH1, double rfH1)
+{
+    const double rfR = round(rf), rgR = round(rg), rcsR = round(rcsH1), rfH1R = round(rfH1);
+    DesignIntent result;
+    // Each list runs from level 1 to level 3; the best level met wins.
+    const auto best = [](initializer_list<bool> met) {
+        int level = 1;
+        for (bool ok : met)
+        {
+            if (ok)
+                return level;
+            ++level;
+        }
+        return 0;
+    };
+    result.preference = best({
+        rfR >= 78 && rgR >= 95 && rcsR >= -1 && rcsR < 15,
+        rfR >= 75 && rgR >= 92 && rcsR >= -7 && rcsR < 19,
+        rfR >= 70 && rgR >= 89 && rcsR >= -12 && rcsR < 23,
+    });
+    result.vividness = best({
+        rgR >= 118 && rcsR >= 15,
+        rgR >= 110 && rcsR >= 6,
+        rgR >= 100 && rcsR >= 0,
+    });
+    result.fidelity = best({
+        rfR >= 95,
+        rfR >= 90 && rfH1R >= 90,
+        rfR >= 85 && rfH1R >= 85,
+    });
+    return result;
 }
 
 void compute(Analysis &analysis, const VisData &testSpd)
@@ -500,13 +534,22 @@ void compute(Analysis &analysis, const VisData &testSpd)
     analysis.tm30ReferenceBins = details->referenceAverages;
 }
 
-Rgb binColor(int bin)
+Rgb barColor(int bin)
 {
     static constexpr array<Rgb, BIN_COUNT> colors{{
-        {0xe7, 0x42, 0x3f}, {0xe9, 0x63, 0x3a}, {0xec, 0x85, 0x31}, {0xef, 0xa7, 0x2b},
-        {0xf2, 0xca, 0x26}, {0xbf, 0xc8, 0x32}, {0x6d, 0xc0, 0x4f}, {0x00, 0xb7, 0x6d},
-        {0x00, 0xab, 0x92}, {0x00, 0x9e, 0xb5}, {0x00, 0x90, 0xce}, {0x1a, 0x74, 0xd2},
-        {0x5b, 0x55, 0xc5}, {0x97, 0x47, 0xa8}, {0xc6, 0x3e, 0x8b}, {0xe0, 0x3e, 0x6a},
+        {163, 92, 96}, {204, 118, 94}, {204, 129, 69}, {216, 172, 98}, {172, 153, 89}, {145, 158, 93},
+        {102, 139, 94}, {97, 178, 144}, {123, 186, 166}, {41, 122, 126}, {85, 120, 141}, {112, 138, 178},
+        {152, 140, 170}, {115, 88, 119}, {143, 102, 130}, {186, 122, 142},
+    }};
+    return colors.at(size_t(bin));
+}
+
+Rgb vectorColor(int bin)
+{
+    static constexpr array<Rgb, BIN_COUNT> colors{{
+        {230, 40, 40}, {231, 75, 75}, {251, 129, 46}, {255, 181, 41}, {203, 202, 70}, {126, 185, 76},
+        {65, 192, 109}, {0, 156, 124}, {22, 188, 176}, {0, 164, 191}, {0, 133, 195}, {59, 98, 170},
+        {69, 104, 174}, {106, 78, 133}, {157, 105, 161}, {167, 79, 129},
     }};
     return colors.at(size_t(bin));
 }

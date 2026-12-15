@@ -40,10 +40,20 @@ struct Report
     double peakWavelength = 0.0;
     double dominantWavelength = 0.0;
     double spRatio = 0.0;
+    double sConeEdi = 0.0;
+    double mConeEdi = 0.0;
+    double lConeEdi = 0.0;
+    double rhodopicEdi = 0.0;
     double melanopicEdi = 0.0;
     double melanopicDer = 0.0;
     double par = 0.0;
     double ppfd = 0.0;
+    double blueFlux = 0.0;
+    double greenFlux = 0.0;
+    double redFlux = 0.0;
+    // farRedFlux is 0 and farRedAvailable false when measurement.spd does not span 700 to 800 nm.
+    double farRedFlux = 0.0;
+    bool farRedAvailable = false;
 };
 
 Report report(const Measurement &measurement, const Analysis &analysis);

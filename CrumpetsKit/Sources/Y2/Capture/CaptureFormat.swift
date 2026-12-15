@@ -18,6 +18,12 @@ enum CaptureFormat {
         return text
     }
 
+    /// Fixed notation rounded half away from zero, the rule of ANSI/IES TM-30-24 section 4.8 for reported values.
+    static func rounded(_ value: Double, _ decimals: Int) -> String {
+        let scale = pow(10.0, Double(decimals))
+        return num((value * scale).rounded() / scale, decimals)
+    }
+
     /// Six significant digits, as a plain number in running text.
     static func general(_ value: Double) -> String {
         String(format: "%g", value)

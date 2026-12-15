@@ -110,6 +110,21 @@ public enum Capture {
             tm30["duv"] = .number(report.duv)
             tm30["cri_ra"] = .number(report.ra)
             tm30["cri_r"] = .array(report.cri.map { .number($0.r) })
+            tm30["edition"] = .string("ANSI/IES TM-30-24")
+            tm30["rf_h"] = .array(report.hues.map { .number($0.rf) })
+            tm30["rcs_h"] = .array(report.hues.map { .number($0.rcs) })
+            tm30["rhs_h"] = .array(report.hues.map { .number($0.rhs) })
+            tm30["bin_sample_count"] = .array(report.hues.map { .integer($0.count) })
+            tm30["rf_ces"] = .array(report.samples.map { .number($0.rf) })
+            tm30["cvg_reference"] = .array(report.hues.map { .array([.number($0.reference.x), .number($0.reference.y)]) })
+            tm30["cvg_test"] = .array(report.hues.map { .array([.number($0.test.x), .number($0.test.y)]) })
+            let intent = report.designIntent
+            tm30["design_intent"] = .object([
+                "preference": intent.preference.map { .integer($0) } ?? .null,
+                "vividness": intent.vividness.map { .integer($0) } ?? .null,
+                "fidelity": intent.fidelity.map { .integer($0) } ?? .null,
+                "code": .string(intent.code),
+            ])
         }
         metadata["tm30"] = .object(tm30)
 
@@ -128,10 +143,18 @@ public enum Capture {
             light["peak_nm"] = .number(metrics.peakWavelength)
             light["dominant_nm"] = metrics.dominantWavelength.map { .number($0) } ?? .null
             light["sp_ratio"] = .number(metrics.spRatio)
+            light["s_cone_edi_lx"] = .number(metrics.sConeEdi)
+            light["m_cone_edi_lx"] = .number(metrics.mConeEdi)
+            light["l_cone_edi_lx"] = .number(metrics.lConeEdi)
+            light["rhodopic_edi_lx"] = .number(metrics.rhodopicEdi)
             light["melanopic_edi_lx"] = .number(metrics.melanopicEdi)
             light["melanopic_der"] = .number(metrics.melanopicDer)
             light["par_W_m-2"] = .number(metrics.par)
             light["ppfd_umol_m-2_s-1"] = .number(metrics.ppfd)
+            light["blue_photon_flux_umol_m-2_s-1"] = .number(metrics.blueFlux)
+            light["green_photon_flux_umol_m-2_s-1"] = .number(metrics.greenFlux)
+            light["red_photon_flux_umol_m-2_s-1"] = .number(metrics.redFlux)
+            light["far_red_photon_flux_umol_m-2_s-1"] = metrics.farRedFlux.map { .number($0) } ?? .null
         }
         metadata["metrics"] = .object(light)
         return CaptureJSON.object(metadata).serialized()

@@ -77,7 +77,7 @@ public struct Exposure: Sendable, Hashable {
     }
 }
 
-/// What the protocol engine delivers: one decoded device frame, before any colour analysis.
+/// What the protocol engine delivers: one decoded device frame, before any color analysis.
 public struct RawReading: Sendable {
     public let device: String
     public let capturedAt: Date
@@ -103,17 +103,27 @@ public struct Hue: Sendable, Identifiable {
     public let rhs: Double
     public let reference: CIEPoint
     public let test: CIEPoint
-    public let color: RGB
+    /// The number of color evaluation samples in the bin.
+    public let count: Int
+    /// ANSI/IES TM-30-24 Table B-1, for bar charts.
+    public let barColor: RGB
+    /// ANSI/IES TM-30-24 Table B-2, for the vectors of the color vector graphic.
+    public let vectorColor: RGB
     public var id: Int { number }
 
-    public init(number: Int, rf: Double, rcs: Double, rhs: Double, reference: CIEPoint, test: CIEPoint, color: RGB) {
+    public init(
+        number: Int, rf: Double, rcs: Double, rhs: Double, reference: CIEPoint, test: CIEPoint, count: Int,
+        barColor: RGB, vectorColor: RGB
+    ) {
         self.number = number
         self.rf = rf
         self.rcs = rcs
         self.rhs = rhs
         self.reference = reference
         self.test = test
-        self.color = color
+        self.count = count
+        self.barColor = barColor
+        self.vectorColor = vectorColor
     }
 }
 
@@ -165,11 +175,29 @@ public struct SpectrumPoint: Sendable, Identifiable {
     }
 }
 
+/// The level (1 to 3) of each design intent of ANSI/IES TM-30-24 Table E-1 that a source meets, or nil for none.
+public struct DesignIntent: Sendable, Equatable {
+    public let preference, vividness, fidelity: Int?
+
+    public init(preference: Int?, vividness: Int?, fidelity: Int?) {
+        self.preference = preference
+        self.vividness = vividness
+        self.fidelity = fidelity
+    }
+
+    /// For example "P1 V2 F3"; "-" replaces the level of an intent that is not met, as in "P3 V- F-".
+    public var code: String {
+        func level(_ letter: String, _ value: Int?) -> String { letter + (value.map(String.init) ?? "-") }
+        return [level("P", preference), level("V", vividness), level("F", fidelity)].joined(separator: " ")
+    }
+}
+
 public struct Tm30Result: Sendable {
     public let cct, duv, x, y, u, v, ra, r9, rf, rg: Double
+    public let designIntent: DesignIntent
     /// 16 hue bins.
     public let hues: [Hue]
-    /// 99 colour evaluation samples.
+    /// 99 color evaluation samples.
     public let samples: [CesSample]
     /// R1 to R14.
     public let cri: [CriSample]
@@ -178,8 +206,10 @@ public struct Tm30Result: Sendable {
 
     public init(
         cct: Double, duv: Double, x: Double, y: Double, u: Double, v: Double, ra: Double, r9: Double,
-        rf: Double, rg: Double, hues: [Hue], samples: [CesSample], cri: [CriSample], spectrum: [SpectrumPoint]
+        rf: Double, rg: Double, designIntent: DesignIntent, hues: [Hue], samples: [CesSample], cri: [CriSample],
+        spectrum: [SpectrumPoint]
     ) {
+        self.designIntent = designIntent
         self.cct = cct
         self.duv = duv
         self.x = x
@@ -203,18 +233,23 @@ public enum Tm30Outcome: Sendable {
     case unavailable(String)
 }
 
-/// Illuminance and melanopicEdi are in lux, irradiance (over minNm to maxNm) and par in W/m2, and ppfd
-/// in umol/(m2 s). cct, duv and dominantWavelength are nil when the CCT is outside 1000 to 25000 K or
-/// the colour is a purple, respectively.
+/// Illuminance and the α-opic EDIs (CIE S 026) are in lux, irradiance (over minNm to maxNm) and par in W/m2, and ppfd
+/// and the photon fluxes of the ANSI/ASABE S640 bands in umol/(m2 s). farRedFlux is nil when the measurement does
+/// not span 700 to 800 nm. cct, duv and dominantWavelength are nil when the CCT is outside 1000 to 25000 K or
+/// the color is a purple, respectively.
 public struct MetricsResult: Sendable {
     public let illuminance, irradiance, minNm, maxNm, x, y, u, v, peakWavelength: Double
     public let cct, duv, dominantWavelength: Double?
-    public let spRatio, melanopicEdi, melanopicDer, par, ppfd: Double
+    public let spRatio, sConeEdi, mConeEdi, lConeEdi, rhodopicEdi, melanopicEdi, melanopicDer, par, ppfd: Double
+    public let blueFlux, greenFlux, redFlux: Double
+    public let farRedFlux: Double?
 
     public init(
         illuminance: Double, irradiance: Double, minNm: Double, maxNm: Double, x: Double, y: Double,
         u: Double, v: Double, peakWavelength: Double, cct: Double?, duv: Double?, dominantWavelength: Double?,
-        spRatio: Double, melanopicEdi: Double, melanopicDer: Double, par: Double, ppfd: Double
+        spRatio: Double, sConeEdi: Double, mConeEdi: Double, lConeEdi: Double, rhodopicEdi: Double,
+        melanopicEdi: Double, melanopicDer: Double, par: Double, ppfd: Double, blueFlux: Double, greenFlux: Double,
+        redFlux: Double, farRedFlux: Double?
     ) {
         self.illuminance = illuminance
         self.irradiance = irradiance
@@ -229,10 +264,18 @@ public struct MetricsResult: Sendable {
         self.duv = duv
         self.dominantWavelength = dominantWavelength
         self.spRatio = spRatio
+        self.sConeEdi = sConeEdi
+        self.mConeEdi = mConeEdi
+        self.lConeEdi = lConeEdi
+        self.rhodopicEdi = rhodopicEdi
         self.melanopicEdi = melanopicEdi
         self.melanopicDer = melanopicDer
         self.par = par
         self.ppfd = ppfd
+        self.blueFlux = blueFlux
+        self.greenFlux = greenFlux
+        self.redFlux = redFlux
+        self.farRedFlux = farRedFlux
     }
 }
 
@@ -266,4 +309,28 @@ public struct Y2Error: Error, LocalizedError, Sendable, Equatable {
     public init(_ message: String) {
         self.message = message
     }
+}
+
+/// Rounds to `digits` significant digits and prints without an exponent, keeping the zeros that are significant, in
+/// the POSIX locale: 1234 is "1230", 12.345 is "12.3", 3.2 is "3.20", 0.0012345 is "0.00123". A value that is not finite prints as
+/// "nan", "inf" or "-inf".
+public func significant(_ value: Double, _ digits: Int = 3) -> String {
+    precondition(digits >= 1, "at least one significant digit")
+    guard value.isFinite else { return value.isNaN ? "nan" : (value < 0 ? "-inf" : "inf") }
+    if value == 0 { return "0" }
+    // printf rounds a tie to even; every other displayed value rounds half away from zero.
+    let scale = pow(10.0, Double(digits - 1) - floor(log10(abs(value))))
+    let text = String(format: "%.\(digits - 1)e", (abs(value) * scale).rounded() / scale)
+    let parts = text.split(separator: "e")
+    let mantissa = parts[0].filter { $0 != "." }
+    let exponent = Int(parts[1])!
+    let sign = value < 0 ? "-" : ""
+    let pointPosition = exponent + 1
+    if pointPosition <= 0 {
+        return "\(sign)0.\(String(repeating: "0", count: -pointPosition))\(mantissa)"
+    }
+    if mantissa.count <= pointPosition {
+        return sign + mantissa + String(repeating: "0", count: pointPosition - mantissa.count)
+    }
+    return "\(sign)\(mantissa.prefix(pointPosition)).\(mantissa.dropFirst(pointPosition))"
 }

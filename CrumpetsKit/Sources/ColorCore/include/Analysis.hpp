@@ -70,12 +70,26 @@ struct Analysis
     double scotopic = 0.0;
     double spRatio = 0.0;
 
+    // The α-opic equivalent daylight (D65) illuminances of CIE S 026, in lx.
+    double sConeLux = 0.0;
+    double mConeLux = 0.0;
+    double lConeLux = 0.0;
+    double rhodopicLux = 0.0;
+
     double melanopic = 0.0;
     double melanopicLux = 0.0;
     double mder = 0.0;
 
     double par = 0.0;
     double ppfd = 0.0;
+
+    // Photon flux density in umol/(m2 s) of the ANSI/ASABE S640 bands: blue 400 to below 500 nm,
+    // green 500 to below 600 nm, red 600 to 700 nm and far-red above 700 to 800 nm. ppfd is the sum of the
+    // first three. A measurement that does not span a band gives that band a partial sum.
+    double blueFlux = 0.0;
+    double greenFlux = 0.0;
+    double redFlux = 0.0;
+    double farRedFlux = 0.0;
 };
 
 Analysis analyze(const Measurement &measurement);

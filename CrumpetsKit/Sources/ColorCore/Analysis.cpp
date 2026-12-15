@@ -9,7 +9,7 @@
 #include "Ohno2013.hpp"
 #include "DataSeqIterp.hpp"
 #include "LuminousEfficiencyData.hpp"
-#include "MelanopicActionData.hpp"
+#include "AlphaOpicActionData.hpp"
 #include "CieXyz1931TwoDegData.hpp"
 #include "ScotopicEfficiencyData.hpp"
 
@@ -17,8 +17,9 @@ Analysis analyze(const Measurement &measurement)
 {
     constexpr double luxMultiplier = 683.002;
     constexpr double scotopicMultiplier = 1700.06;
-    // K_mel,v^D65 in W/lm: the melanopic irradiance per lux of CIE D65, from CIE S 026.
-    constexpr double melanopicEfficacyD65 = 1.3262e-3;
+    // K_α,v^D65 in W/lm: each α-opic irradiance per lux of CIE D65, from CIE S 026.
+    constexpr AlphaOpicAction::Weights efficacyD65{
+        .sCone = 0.8173e-3, .mCone = 1.4558e-3, .lCone = 1.6289e-3, .rhodopic = 1.4497e-3, .melanopic = 1.3262e-3};
 
     Analysis result;
     if (measurement.spd.empty())
@@ -66,20 +67,42 @@ Analysis analyze(const Measurement &measurement)
         result.scotopic *= scotopicMultiplier;
         dsi.reset();
 
-        for (double wavelength : views::iota(400, 700 + 1))
+        for (double wavelength : views::iota(400, 800 + 1))
         {
             constexpr double hcNa = 119.626565582;
             const double irradiance = getNormalizedIrradiance(wavelength);
-            result.par += irradiance;
-            result.ppfd += (irradiance * wavelength) / hcNa;
+            const double flux = (irradiance * wavelength) / hcNa;
+            if (wavelength < 500)
+                result.blueFlux += flux;
+            else if (wavelength < 600)
+                result.greenFlux += flux;
+            else if (wavelength <= 700)
+                result.redFlux += flux;
+            else
+                result.farRedFlux += flux;
+            if (wavelength <= 700)
+                result.par += irradiance;
         }
+        result.ppfd = result.blueFlux + result.greenFlux + result.redFlux;
         dsi.reset();
 
-        for (auto &&[wavelength, multiplier] : MelanopicAction::data)
+        AlphaOpicAction::Weights alphaOpic;
+        for (ptrdiff_t i = 0; i < g_limitedVisSize; ++i)
         {
-            result.melanopic += getNormalizedIrradiance(wavelength, MelanopicAction::step) * multiplier;
+            const double irradiance = getNormalizedIrradiance(380.0 + static_cast<double>(i));
+            const auto &weights = AlphaOpicAction::data[i];
+            alphaOpic.sCone += irradiance * weights.sCone;
+            alphaOpic.mCone += irradiance * weights.mCone;
+            alphaOpic.lCone += irradiance * weights.lCone;
+            alphaOpic.rhodopic += irradiance * weights.rhodopic;
+            alphaOpic.melanopic += irradiance * weights.melanopic;
         }
-        result.melanopicLux = result.melanopic / melanopicEfficacyD65;
+        result.melanopic = alphaOpic.melanopic;
+        result.sConeLux = alphaOpic.sCone / efficacyD65.sCone;
+        result.mConeLux = alphaOpic.mCone / efficacyD65.mCone;
+        result.lConeLux = alphaOpic.lCone / efficacyD65.lCone;
+        result.rhodopicLux = alphaOpic.rhodopic / efficacyD65.rhodopic;
+        result.melanopicLux = alphaOpic.melanopic / efficacyD65.melanopic;
         dsi.reset();
 
         const auto visData = views::iota(380) | views::take(g_limitedVisSize) | views::transform([&dsi](double wavelength) {

@@ -21,6 +21,13 @@ struct Temperature: Sendable, CustomTestStringConvertible {
     var testDescription: String { "\(Int(kelvin))K" }
 }
 
+struct DesignIntentCase: Sendable, CustomTestStringConvertible {
+    let rf, rg, rcs, rfH1: Double
+    let code: [Int]
+
+    var testDescription: String { "Rf \(rf), Rg \(rg), Rcs,h1 \(rcs)%, Rf,h1 \(rfH1)" }
+}
+
 @Suite struct AlgorithmTests {
     @Test(arguments: Sample.allCases)
     func cctDuv(sample: Sample) throws {
@@ -63,7 +70,7 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         #expect(analysis.tm30Rfi.empty())
     }
 
-    @Test func melanopicDerOfD65IsOne() throws {
+    @Test func alphaOpicEdisOfD65EqualItsIlluminance() throws {
         let script = """
             import colour
             sd = colour.SDS_ILLUMINANTS['D65'].copy().align(colour.SpectralShape(380, 780, 1))
@@ -73,7 +80,9 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         let d65 = try parseNumbers(runPython(script: script), count: limitedVisSize)
         let analysis = ColorCore.analyze(measurement(nativeSpectrum(d65)))
         compareNear(analysis.mder, 1.0, 5e-5)
-        compareNear(analysis.melanopicLux, analysis.lux, 5e-5 * analysis.lux)
+        for edi in [analysis.sConeLux, analysis.mConeLux, analysis.lConeLux, analysis.rhodopicLux, analysis.melanopicLux] {
+            compareNear(edi, analysis.lux, 5e-5 * analysis.lux)
+        }
     }
 
     @Test(arguments: Sample.allCases)
@@ -188,12 +197,99 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         let details = try #require(optionalDetails.value)
         compareNear(details.rf, 100.0, 1e-3)
         compareNear(details.rg, 100.0, 1e-9)
+        #expect([details.designIntent.preference, details.designIntent.vividness, details.designIntent.fidelity] == [1, 3, 1])
         for i in 0..<binCount {
             compareNear(details.rcsHj[i], 0.0, 1e-9)
             compareNear(details.rhsHj[i], 0.0, 1e-9)
             compareNear(details.cvgTest[i].first, details.cvgReference[i].first, 1e-9)
             compareNear(details.cvgTest[i].second, details.cvgReference[i].second, 1e-9)
         }
+    }
+
+    @Test(arguments: Sample.allCases)
+    func colorVectorGraphicStartsAtTheBinCenter(sample: Sample) throws {
+        let spd = try sampleSpectrum(sample)
+        let (cct, _) = computeCCT(spd)
+        let optionalDetails = Tm30.analyze(visData(spd), cct)
+        let details = try #require(optionalDetails.value)
+        for bin in 0..<binCount {
+            let theta = (22.5 * Double(bin) + 11.25) * Double.pi / 180.0
+            #expect(details.cvgReference[bin].first == cos(theta))
+            #expect(details.cvgReference[bin].second == sin(theta))
+            let norm = hypot(details.referenceAverages[bin].first, details.referenceAverages[bin].second)
+            let da = details.testAverages[bin].first - details.referenceAverages[bin].first
+            let db = details.testAverages[bin].second - details.referenceAverages[bin].second
+            compareNear(details.cvgTest[bin].first - details.cvgReference[bin].first, da / norm, 1e-12)
+            compareNear(details.cvgTest[bin].second - details.cvgReference[bin].second, db / norm, 1e-12)
+        }
+    }
+
+    @Test(arguments: [
+        DesignIntentCase(rf: 86, rg: 111, rcs: 6, rfH1: 85, code: [1, 2, 3]),
+        DesignIntentCase(rf: 77, rg: 89, rcs: -22, rfH1: 60, code: [0, 0, 0]),
+        DesignIntentCase(rf: 82, rg: 98, rcs: -10, rfH1: 81, code: [3, 0, 0]),
+        DesignIntentCase(rf: 82, rg: 100, rcs: -9, rfH1: 83, code: [3, 0, 0]),
+        DesignIntentCase(rf: 93, rg: 98, rcs: 0, rfH1: 96, code: [1, 0, 2]),
+        DesignIntentCase(rf: 91, rg: 97, rcs: -3, rfH1: 92, code: [2, 0, 2]),
+        DesignIntentCase(rf: 77.5, rg: 95, rcs: 0, rfH1: 50, code: [1, 0, 0]),
+        DesignIntentCase(rf: 77.49, rg: 95, rcs: 0, rfH1: 50, code: [2, 0, 0]),
+        DesignIntentCase(rf: 80, rg: 100, rcs: 14.5, rfH1: 50, code: [2, 3, 0]),
+        DesignIntentCase(rf: 80, rg: 118, rcs: 14.5, rfH1: 50, code: [2, 1, 0]),
+        DesignIntentCase(rf: 80, rg: 100, rcs: 14.49, rfH1: 50, code: [1, 3, 0]),
+        DesignIntentCase(rf: 80, rg: 100, rcs: -1, rfH1: 50, code: [1, 0, 0]),
+        DesignIntentCase(rf: 80, rg: 100, rcs: -1.5, rfH1: 50, code: [2, 0, 0]),
+        DesignIntentCase(rf: 80, rg: 100, rcs: 15, rfH1: 50, code: [2, 3, 0]),
+        DesignIntentCase(rf: 95, rg: 100, rcs: 0, rfH1: 0, code: [1, 3, 1]),
+        DesignIntentCase(rf: 90, rg: 100, rcs: 0, rfH1: 89.5, code: [1, 3, 2]),
+        DesignIntentCase(rf: 90, rg: 100, rcs: 0, rfH1: 89.49, code: [1, 3, 3]),
+    ])
+    func designIntent(row: DesignIntentCase) {
+        let intent = Tm30.designIntent(row.rf, row.rg, row.rcs, row.rfH1)
+        #expect([Int(intent.preference), Int(intent.vividness), Int(intent.fidelity)] == row.code)
+        #expect(!(intent.preference == 1 && intent.vividness == 1))
+    }
+
+    @Test func designIntentNeverMeetsPreferenceOneAndVividnessOne() {
+        for rcs in stride(from: -30.0, through: 40.0, by: 0.25) {
+            for rg in [90.0, 100.0, 118.0, 125.0] {
+                let intent = Tm30.designIntent(90.0, rg, rcs, 90.0)
+                #expect(!(intent.preference == 1 && intent.vividness == 1), "Rg \(rg), Rcs,h1 \(rcs)")
+            }
+        }
+    }
+
+    @Test func photonBands() throws {
+        let hcNa = 119.626565582
+        let irradiance = 0.25
+        var blue = 0.0, green = 0.0, red = 0.0, farRed = 0.0
+        for nm in 400...800 {
+            let flux = irradiance * Double(nm) / hcNa
+            if nm < 500 { blue += flux } else if nm < 600 { green += flux } else if nm <= 700 { red += flux } else { farRed += flux }
+        }
+
+        let full = measurement((340...1000).map { Point(wavelength: Double($0), value: irradiance) })
+        let analysis = ColorCore.analyze(full)
+        compareNear(analysis.blueFlux, blue, 1e-12 * blue)
+        compareNear(analysis.greenFlux, green, 1e-12 * green)
+        compareNear(analysis.redFlux, red, 1e-12 * red)
+        compareNear(analysis.farRedFlux, farRed, 1e-12 * farRed)
+        #expect(analysis.ppfd == analysis.blueFlux + analysis.greenFlux + analysis.redFlux)
+        compareNear(analysis.ppfd, blue + green + red, 1e-12 * analysis.ppfd)
+        compareNear(analysis.par, irradiance * 301.0, 1e-9)
+        let report = Metrics.report(full, analysis)
+        try #require(report.status == .Ok)
+        #expect(report.farRedAvailable)
+        compareExact(report.farRedFlux, analysis.farRedFlux)
+        compareExact(report.blueFlux, analysis.blueFlux)
+        compareExact(report.greenFlux, analysis.greenFlux)
+        compareExact(report.redFlux, analysis.redFlux)
+
+        let file = measurement((380...780).map { Point(wavelength: Double($0), value: irradiance) })
+        let fileReport = Metrics.report(file, ColorCore.analyze(file))
+        try #require(fileReport.status == .Ok)
+        #expect(!fileReport.farRedAvailable)
+        compareExact(fileReport.farRedFlux, 0.0)
+        compareNear(fileReport.ppfd, blue + green + red, 1e-12 * fileReport.ppfd)
     }
 
     @Test func tm30Report() throws {
@@ -292,11 +388,20 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         compareExact(report.duv, analysis.duv)
         compareExact(report.dominantWavelength, analysis.dominantWavelength)
         #expect(report.dominantWavelength > 0.0)
+        compareExact(report.sConeEdi, 250.0)
+        compareExact(report.mConeEdi, 350.0)
+        compareExact(report.lConeEdi, 450.0)
+        compareExact(report.rhodopicEdi, 300.0)
         compareExact(report.melanopicEdi, 400.0)
         compareExact(report.melanopicDer, 400.0 / analysis.lux)
         compareExact(report.spRatio, 1.5)
         compareExact(report.par, 2.0)
         compareExact(report.ppfd, 9.0)
+        compareExact(report.blueFlux, 2.0)
+        compareExact(report.greenFlux, 3.0)
+        compareExact(report.redFlux, 4.0)
+        #expect(report.farRedAvailable == false)
+        compareExact(report.farRedFlux, 0.0)
         compareExact(report.peakWavelength, analysis.peakWavelength)
         let denominator = analysis.X + 15.0 * analysis.Y + 3.0 * analysis.Z
         compareNear(report.u, 4.0 * analysis.X / denominator, 1e-12)
@@ -457,10 +562,18 @@ func metricsMeasurement(_ spd: [Double]) -> (measurement: ColorCore.Measurement,
     analysis.peakWavelength = Double(380 + peak)
     analysis.dominantWavelength = Helpers.dominantWavelength(xyz)
     analysis.spRatio = 1.5
+    analysis.sConeLux = 250.0
+    analysis.mConeLux = 350.0
+    analysis.lConeLux = 450.0
+    analysis.rhodopicLux = 300.0
     analysis.melanopicLux = 400.0
     analysis.mder = 400.0 / analysis.lux
     analysis.par = 2.0
     analysis.ppfd = 9.0
+    analysis.blueFlux = 2.0
+    analysis.greenFlux = 3.0
+    analysis.redFlux = 4.0
+    analysis.farRedFlux = 1.5
     return (reading, analysis)
 }
 

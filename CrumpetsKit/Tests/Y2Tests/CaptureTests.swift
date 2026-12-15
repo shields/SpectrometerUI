@@ -47,11 +47,59 @@ struct CaptureTests {
             #expect((tm30[key] as? Double)?.isFinite == true, "\(key)")
         }
         #expect((tm30["cri_r"] as? [Double])?.count == 14)
+        #expect(tm30["edition"] as? String == "ANSI/IES TM-30-24")
+        for key in ["rf_h", "rcs_h", "rhs_h"] {
+            #expect((tm30[key] as? [Double])?.count == 16, "\(key)")
+        }
+        #expect((tm30["bin_sample_count"] as? [Int])?.count == 16)
+        #expect((tm30["bin_sample_count"] as? [Int])?.reduce(0, +) == 99)
+        #expect((tm30["rf_ces"] as? [Double])?.count == 99)
+        for key in ["cvg_reference", "cvg_test"] {
+            let points = try #require(tm30[key] as? [[Double]], "\(key)")
+            #expect(points.count == 16 && points.allSatisfy { $0.count == 2 }, "\(key)")
+        }
+        let reference = try #require(tm30["cvg_reference"] as? [[Double]])
+        #expect(reference[0][0] == cos(11.25 * Double.pi / 180))
+        guard case .available(let result) = reading.tm30 else {
+            Issue.record("TM-30 unavailable")
+            return
+        }
+        func close(_ key: String, _ expected: [Double]) throws {
+            let actual = try #require(
+                (tm30[key] as? [Double]) ?? (tm30[key] as? [[Double]])?.flatMap { $0 }, "\(key)")
+            #expect(actual.count == expected.count, "\(key)")
+            for (value, want) in zip(actual, expected) {
+                #expect(abs(value - want) <= 1e-12 * max(1, abs(want)), "\(key): \(value) vs \(want)")
+            }
+        }
+        try close("rf_h", result.hues.map(\.rf))
+        try close("rcs_h", result.hues.map(\.rcs))
+        try close("rhs_h", result.hues.map(\.rhs))
+        try close("cvg_test", result.hues.flatMap { [$0.test.x, $0.test.y] })
+        try close("cvg_reference", result.hues.flatMap { [$0.reference.x, $0.reference.y] })
+        #expect(tm30["bin_sample_count"] as? [Int] == result.hues.map(\.count))
+        let intent = try #require(tm30["design_intent"] as? [String: Any])
+        #expect(intent["code"] as? String == result.designIntent.code)
+        for (key, level) in [
+            ("preference", result.designIntent.preference), ("vividness", result.designIntent.vividness),
+            ("fidelity", result.designIntent.fidelity),
+        ] {
+            if let level {
+                #expect(intent[key] as? Int == level, "\(key)")
+            } else {
+                #expect(intent[key] is NSNull, "\(key)")
+            }
+        }
+        #expect(intent.count == 4)
         let metrics = try #require(meta["metrics"] as? [String: Any])
         #expect(metrics["status"] as? String == "ok")
         #expect(metrics["first_nm"] as? Double == 340)
         #expect(metrics["last_nm"] as? Double == 1000)
-        for key in ["illuminance_lx", "irradiance_W_m-2", "melanopic_edi_lx", "ppfd_umol_m-2_s-1"] {
+        for key in [
+            "illuminance_lx", "irradiance_W_m-2", "s_cone_edi_lx", "m_cone_edi_lx", "l_cone_edi_lx", "rhodopic_edi_lx",
+            "melanopic_edi_lx", "ppfd_umol_m-2_s-1", "blue_photon_flux_umol_m-2_s-1", "green_photon_flux_umol_m-2_s-1",
+            "red_photon_flux_umol_m-2_s-1", "far_red_photon_flux_umol_m-2_s-1",
+        ] {
             #expect((metrics[key] as? Double ?? 0) > 0, "\(key)")
         }
 
@@ -62,8 +110,20 @@ struct CaptureTests {
             "Illuminance (lx)", "Melanopic EDI (lx)", "PPFD",
             "between 340 and 1000 nm",
             mode == .automatic ? "automatic" : "manual",
+            "ANSI/IES TM-30-24", "design intent \(result.designIntent.code)", "<strong>\(result.designIntent.code)</strong>",
+            "Hue-Angle Bin (j)", "Local Chroma Shift (Rcs,hj)", "Local Hue Shift (Rhs,hj)", "Local Color Fidelity (Rf,hj)",
+            "Color Sample Fidelity (Rf,CESi)", "CES01", "CES04", "CES97", "CIE 13.3-1995 (CRI)", "m =",
+            "Test and reference, 380–780 nm, equal luminance", "Rf,h1 (red bin 1)", "Rcs,h1 (red bin 1)",
+            "CRI Ra (CIE 13.3-1995)", "R9 (CIE 13.3-1995)", "ANSI/IES TM-30-24 Table E-1. Assumes a space with objects of many hues",
+            "Light level", "Non-visual (CIE S 026)", "Plants", "Cone EDIs (lx)", "Rhodopic EDI (lx)", "S/P ratio",
+            "Daylight-equivalent lux for melanopsin, at the sensor", "400–700 nm (ANSI/ASABE S640)",
+            "Photon bands (µmol/m²/s)", "Blue ", "Green ", "Red ", "Far-red ", "400–500, 500–600, 600–700 and 700–800 nm",
+            "width='340pt'",
         ] {
             #expect(html.contains(needle), "\(needle)")
+        }
+        for absent in ["TM-30-18", "TM-30-20", "<dt>x</dt>", "<dt>y</dt>", "<dt>u&prime;</dt>"] {
+            #expect(!html.contains(absent), "\(absent)")
         }
         #expect(CaptureSupport.count("<figure", in: html) == 7)
         #expect(!html.contains("<script"))
@@ -178,6 +238,103 @@ struct CaptureTests {
     ])
     func shortestRoundTripText(value: Double, text: String) {
         #expect(CaptureFormat.shortest(value) == text)
+    }
+
+    @Test func farRedFluxIsNullWhenTheSpectrumEndsBefore800Nanometers() throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let samples = CaptureSupport.samples(first: 1000).filter { $0.wavelength >= 380 && $0.wavelength <= 780 }
+        let capture = try Capture.save(CaptureSupport.reading(samples: samples), to: directory)
+        let metrics = try #require(try CaptureSupport.json(capture)["metrics"] as? [String: Any])
+        #expect(metrics["far_red_photon_flux_umol_m-2_s-1"] is NSNull)
+        for key in ["blue_photon_flux_umol_m-2_s-1", "green_photon_flux_umol_m-2_s-1", "red_photon_flux_umol_m-2_s-1"] {
+            #expect((metrics[key] as? Double ?? 0) > 0, "\(key)")
+        }
+    }
+
+    @Test func textOutsideTheColorVectorGraphicFollowsThePageColor() throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let capture = try Capture.save(CaptureSupport.reading(), to: directory)
+        let html = try CaptureSupport.read("report.html", in: capture)
+        let svg = try #require(html.components(separatedBy: "<svg class='cvg'").dropFirst().first)
+        guard case .available(let result) = CaptureSupport.reading().tm30 else {
+            Issue.record("TM-30 unavailable")
+            return
+        }
+        for marker in [">CCT ", ">Duv ", ">\(result.designIntent.code)</text>"] {
+            let text = try #require(svg.components(separatedBy: marker).first?.components(separatedBy: "<text").last)
+            #expect(text.contains("fill='currentColor'"), "\(marker)")
+        }
+    }
+
+    @Test func vectorArrowheadsEndExactlyAtTheTestPoints() throws {
+        guard case .available(let result) = CaptureSupport.reading().tm30 else {
+            Issue.record("TM-30 unavailable")
+            return
+        }
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let capture = try Capture.save(CaptureSupport.reading(), to: directory)
+        let html = try CaptureSupport.read("report.html", in: capture)
+        let heads = html.components(separatedBy: "<polygon class='head' points='").dropFirst().map {
+            String($0.prefix { $0 != "'" })
+        }
+        #expect(heads.count == 16)
+        for (head, hue) in zip(heads, result.hues) {
+            let tip = CaptureReport.cvgPoint(hue.test.x, hue.test.y)
+            #expect(head.hasPrefix(CaptureFormat.fixed(tip.x, 3) + "," + CaptureFormat.fixed(tip.y, 3) + " "), "bin \(hue.number)")
+        }
+        let side = CaptureReport.cvgPoint(1.5, -1.5)
+        let origin = CaptureReport.cvgPoint(-1.5, 1.5)
+        #expect(side.x - origin.x == 320 && side.y - origin.y == 320)
+        #expect(html.contains("viewBox='0 0 340 394'"))
+        #expect(html.contains("stroke='#000000' stroke-width='1.25'"))
+        #expect(html.contains("stroke='#f05046' stroke-width='2'"))
+        #expect(html.contains("stroke='#a6a6a6' stroke-width='0.75'"))
+        #expect(CaptureSupport.count("fill='none' stroke='#ffffff' stroke-width='0.5'/>", in: html) == 4)
+        for radius in ["85.33", "96.00", "117.33", "128.00"] {
+            #expect(html.contains("r='\(radius)' fill='none' stroke='#ffffff'"), "r=\(radius)")
+        }
+    }
+
+    @Test func barsBeyondTheAxisAreDrawnToTheLimitWithAMarkerAndTheTrueLabel() {
+        let chart = CaptureReport.BarChart(
+            values: [-55.2, 10, 60.4], low: -40, high: 40, tickStep: 10, tickDecimals: 0, tickSuffix: "%",
+            colors: Array(repeating: RGB(red: 1, green: 2, blue: 3), count: 3), xLabels: ["1", "2", "3"],
+            xTitle: "Hue-Angle Bin (j)", yTitle: "Local Chroma Shift (Rcs,hj)", valueLabels: ["-55%", "10%", "60%"],
+            counts: [4, 5, 6])
+        let svg = CaptureReport.svgBars(chart)
+        #expect(CaptureSupport.count("class='overflow'", in: svg) == 2)
+        #expect(CaptureSupport.count("fill='none' stroke='currentColor' stroke-width='1.5'", in: svg) == 2)
+        #expect(svg.contains(">-55%<") && svg.contains(">60%<"))
+        #expect(svg.contains(">-40%<") && svg.contains(">40%<") && !svg.contains(">50%<"))
+        #expect(svg.contains(">m =<"))
+        #expect(!svg.contains("class='thin'"))
+    }
+
+    @Test(arguments: [0.0005, 1.0, 100.0])
+    func designIntentCaptionNotesAReadingOutsideTheAssumedIlluminance(factor: Double) throws {
+        let base = CaptureSupport.samples(first: 1000)
+        let samples = base.map { Sample(wavelength: $0.wavelength, irradiance: $0.irradiance * factor) }
+        let reading = CaptureSupport.reading(samples: samples)
+        guard case .available(let metrics) = reading.metrics else {
+            Issue.record("metrics unavailable")
+            return
+        }
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let html = try CaptureSupport.read("report.html", in: try Capture.save(reading, to: directory))
+        let note = "This reading is \(significant(metrics.illuminance)) lx: treat the levels as informative."
+        #expect(html.contains(note) == !(200...700).contains(metrics.illuminance), "\(metrics.illuminance) lx")
+    }
+
+    @Test func reportedValuesRoundHalfAwayFromZero() {
+        #expect(CaptureFormat.rounded(77.5, 0) == "78")
+        #expect(CaptureFormat.rounded(-0.5, 0) == "-1")
+        #expect(CaptureFormat.rounded(2.5, 0) == "3")
+        #expect(CaptureFormat.rounded(-0.4, 0) == "0")
+        #expect(CaptureFormat.rounded(0.125, 2) == "0.13")
     }
 
     @Test func numbersLoseTheSignOfNegativeZero() {

@@ -69,15 +69,26 @@ Status evaluate(const Measurement &measurement, const Analysis &analysis, Report
     report.peakWavelength = analysis.peakWavelength;
     report.dominantWavelength = isPurple(analysis) ? 0.0 : analysis.dominantWavelength;
     report.spRatio = analysis.spRatio;
+    report.sConeEdi = analysis.sConeLux;
+    report.mConeEdi = analysis.mConeLux;
+    report.lConeEdi = analysis.lConeLux;
+    report.rhodopicEdi = analysis.rhodopicLux;
     report.melanopicEdi = analysis.melanopicLux;
     report.melanopicDer = analysis.mder;
     report.par = analysis.par;
     report.ppfd = analysis.ppfd;
+    report.blueFlux = analysis.blueFlux;
+    report.greenFlux = analysis.greenFlux;
+    report.redFlux = analysis.redFlux;
+    report.farRedAvailable = report.minNm <= 700.0 && report.maxNm >= 800.0;
+    report.farRedFlux = report.farRedAvailable ? analysis.farRedFlux : 0.0;
 
     const bool finite = ranges::all_of(
         array{report.irradiance, report.minNm, report.maxNm, report.x, report.y, report.u, report.v, report.cct,
-              report.duv, report.peakWavelength, report.dominantWavelength, report.spRatio, report.melanopicEdi,
-              report.melanopicDer, report.par, report.ppfd},
+              report.duv, report.peakWavelength, report.dominantWavelength, report.spRatio, report.sConeEdi,
+              report.mConeEdi, report.lConeEdi, report.rhodopicEdi, report.melanopicEdi, report.melanopicDer,
+              report.par, report.ppfd, report.blueFlux, report.greenFlux, report.redFlux,
+              analysis.farRedFlux},
         [](double value) { return isfinite(value); });
     return finite ? Status::Ok : Status::NotFinite;
 }

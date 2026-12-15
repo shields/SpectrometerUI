@@ -25,10 +25,16 @@ public enum Analyzer {
         return Reading(raw: raw, tm30: tm30Outcome, metrics: metricsOutcome)
     }
 
-    /// The sRGB colour of a TM-30 hue bin (0-based) and of a CES sample (0-based).
-    public static func binColor(_ bin: Int) -> RGB {
+    /// The sRGB color of a TM-30 hue bin (0-based) for bar charts (ANSI/IES TM-30-24 Table B-1) and for the
+    /// vectors of the color vector graphic (Table B-2), and of a CES sample (0-based).
+    public static func barColor(_ bin: Int) -> RGB {
         precondition((0..<Int(Tm30.BIN_COUNT)).contains(bin), "TM-30 hue bin out of range")
-        return rgb(Tm30.binColor(Int32(bin)))
+        return rgb(Tm30.barColor(Int32(bin)))
+    }
+
+    public static func vectorColor(_ bin: Int) -> RGB {
+        precondition((0..<Int(Tm30.BIN_COUNT)).contains(bin), "TM-30 hue bin out of range")
+        return rgb(Tm30.vectorColor(Int32(bin)))
     }
 
     public static func sampleColor(_ sample: Int) -> RGB {
@@ -99,7 +105,7 @@ public enum Analyzer {
             Hue(
                 number: bin + 1, rf: details.rfHj[bin], rcs: details.rcsHj[bin], rhs: details.rhsHj[bin],
                 reference: point(details.cvgReference[bin]), test: point(details.cvgTest[bin]),
-                color: binColor(bin))
+                count: Int(details.binCount[bin]), barColor: barColor(bin), vectorColor: vectorColor(bin))
         }
         let samples = (0..<Int(Tm30.SAMPLE_COUNT)).map { sample in
             CesSample(number: sample + 1, rf: details.rfCes[sample], color: sampleColor(sample))
@@ -115,8 +121,16 @@ public enum Analyzer {
         }
         return Tm30Result(
             cct: report.cct, duv: report.duv, x: report.x, y: report.y, u: report.u, v: report.v,
-            ra: report.ra, r9: report.r9, rf: details.rf, rg: details.rg, hues: hues, samples: samples,
+            ra: report.ra, r9: report.r9, rf: details.rf, rg: details.rg,
+            designIntent: DesignIntent(
+                preference: level(details.designIntent.preference), vividness: level(details.designIntent.vividness),
+                fidelity: level(details.designIntent.fidelity)),
+            hues: hues, samples: samples,
             cri: cri, spectrum: spectrum)
+    }
+
+    private static func level(_ value: Int32) -> Int? {
+        value > 0 ? Int(value) : nil
     }
 
     private static func metricsResult(_ report: Metrics.Report) -> MetricsResult {
@@ -126,8 +140,11 @@ public enum Analyzer {
             peakWavelength: report.peakWavelength,
             cct: report.cct > 0 ? report.cct : nil, duv: report.cct > 0 ? report.duv : nil,
             dominantWavelength: report.dominantWavelength > 0 ? report.dominantWavelength : nil,
-            spRatio: report.spRatio, melanopicEdi: report.melanopicEdi, melanopicDer: report.melanopicDer,
-            par: report.par, ppfd: report.ppfd)
+            spRatio: report.spRatio, sConeEdi: report.sConeEdi, mConeEdi: report.mConeEdi,
+            lConeEdi: report.lConeEdi, rhodopicEdi: report.rhodopicEdi, melanopicEdi: report.melanopicEdi,
+            melanopicDer: report.melanopicDer,
+            par: report.par, ppfd: report.ppfd, blueFlux: report.blueFlux, greenFlux: report.greenFlux,
+            redFlux: report.redFlux, farRedFlux: report.farRedAvailable ? report.farRedFlux : nil)
     }
 
     private static func tm30Name(_ status: Tm30.Status) -> String {
