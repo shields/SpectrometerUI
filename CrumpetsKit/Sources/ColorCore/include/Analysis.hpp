@@ -80,9 +80,6 @@ struct Analysis
 
     double par = 0.0;
     double ppfd = 0.0;
-
-    double uvi = 0.0;
-    double vitaminD = 0.0;
 };
 
 Analysis analyze(const Measurement &measurement);

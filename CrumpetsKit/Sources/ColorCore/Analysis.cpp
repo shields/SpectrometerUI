@@ -10,8 +10,6 @@
 #include "DataSeqIterp.hpp"
 #include "LuminousEfficiencyData.hpp"
 #include "MelanopicActionData.hpp"
-#include "ErythemalActionData.hpp"
-#include "VitaminDActionData.hpp"
 #include "CieXyz1931TwoDegData.hpp"
 #include "ScotopicEfficiencyData.hpp"
 
@@ -20,7 +18,6 @@ Analysis analyze(const Measurement &measurement)
     constexpr double luxMultiplier = 683.002;
     constexpr double scotopicMultiplier = 1700.06;
     constexpr double melanopicLuxMultiplier = 1.1038848;
-    constexpr double uviMultiplier = 40.0;
 
     Analysis result;
     if (measurement.spd.empty())
@@ -82,19 +79,6 @@ Analysis analyze(const Measurement &measurement)
             result.melanopic += getNormalizedIrradiance(wavelength, MelanopicAction::step) * multiplier;
         }
         result.melanopicLux = result.melanopic * luxMultiplier * melanopicLuxMultiplier;
-        dsi.reset();
-
-        for (auto &&[wavelength, multiplier] : ErythemalAction::data)
-        {
-            result.uvi += getNormalizedIrradiance(wavelength, ErythemalAction::step) * multiplier;
-        }
-        result.uvi *= uviMultiplier;
-        dsi.reset();
-
-        for (auto &&[wavelength, multiplier] : VitaminDAction::data)
-        {
-            result.vitaminD += getNormalizedIrradiance(wavelength, VitaminDAction::step) * multiplier;
-        }
         dsi.reset();
 
         const auto visData = views::iota(380) | views::take(g_limitedVisSize) | views::transform([&dsi](double wavelength) {
