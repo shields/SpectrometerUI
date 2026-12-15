@@ -437,7 +437,7 @@ final class Engine {
         let raw = RawReading(
             device: deviceID, capturedAt: Date(),
             exposure: Exposure(milliseconds: exposureMilliseconds, mode: mode, status: status),
-            samples: spectrum.samples, frame: frame, displayMinNm: minNm, displayMaxNm: maxNm)
+            samples: spectrum.samples, frame: frame)
         emit(.reading(analyze(raw)))
     }
 }

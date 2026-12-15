@@ -212,7 +212,7 @@ func exposureInfo(frame: Bool, mode: String, status: String) -> ExposureInfo {
 
 func measurement(_ points: [Point], exposure: ExposureInfo = ExposureInfo()) -> ColorCore.Measurement {
     var result = ColorCore.Measurement()
-    result.nativeSpd = entries(points)
+    result.spd = entries(points)
     result.exposure = exposure
     return result
 }

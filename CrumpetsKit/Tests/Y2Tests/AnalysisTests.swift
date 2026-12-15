@@ -15,16 +15,15 @@ struct AnalysisTests {
             native.push_back(Entry(first: sample.wavelength, second: sample.irradiance))
         }
         var measurement = ColorCore.Measurement()
-        measurement.nativeSpd = native
+        measurement.spd = native
         measurement.exposure.fromDevice = false
         measurement.exposure.status = .Normal
         return measurement
     }
 
-    @Test(arguments: [true, false])
-    func readingMatchesDirectColorCoreComputation(native: Bool) throws {
-        let reading = CaptureSupport.reading(
-            mode: native ? .automatic : .manual, displayMinNm: native ? 340 : 470, displayMaxNm: native ? 1000 : 630)
+    @Test(arguments: [Exposure.Mode.automatic, .manual])
+    func readingMatchesDirectColorCoreComputation(mode: Exposure.Mode) throws {
+        let reading = CaptureSupport.reading(mode: mode)
         let report = Tm30.report(Self.direct(reading.raw))
         try #require(report.status == .Ok)
 
@@ -66,8 +65,8 @@ struct AnalysisTests {
             Issue.record("Metrics unavailable: \(reading.metrics)")
             return
         }
-        #expect(metrics.minNm == (native ? 340 : 470))
-        #expect(metrics.maxNm == (native ? 1000 : 630))
+        #expect(metrics.minNm == 340)
+        #expect(metrics.maxNm == 1000)
         for value in [
             metrics.illuminance, metrics.melanopicEdi, metrics.melanopicDer, metrics.spRatio, metrics.par,
             metrics.ppfd,
@@ -75,20 +74,16 @@ struct AnalysisTests {
             #expect(value.isFinite && value > 0)
         }
         let cct = try #require(metrics.cct)
-        if native {
-            #expect(abs(cct - tm30.cct) < 1)
-        }
+        #expect(abs(cct - tm30.cct) < 1)
         #expect(metrics.duv != nil)
-        if native {
-            let spectrum = reading.samples
-            var integral = 0.0
-            for index in 1..<spectrum.count {
-                integral +=
-                    (spectrum[index].irradiance + spectrum[index - 1].irradiance) / 2
-                    * (spectrum[index].wavelength - spectrum[index - 1].wavelength)
-            }
-            #expect(metrics.irradiance == integral)
+        let spectrum = reading.samples
+        var integral = 0.0
+        for index in 1..<spectrum.count {
+            integral +=
+                (spectrum[index].irradiance + spectrum[index - 1].irradiance) / 2
+                * (spectrum[index].wavelength - spectrum[index - 1].wavelength)
         }
+        #expect(metrics.irradiance == integral)
     }
 
     @Test func coloursMatchColorCoreTables() {
@@ -122,16 +117,19 @@ struct AnalysisTests {
 
     @Test func narrowSpectrumLacksCoverage() {
         let narrow = (0..<301).map { Sample(wavelength: Double(400 + $0), irradiance: 0.001) }
-        let reading = CaptureSupport.reading(displayMinNm: 400, displayMaxNm: 700, samples: narrow)
+        let reading = CaptureSupport.reading(samples: narrow)
         guard case .unavailable(let tm30) = reading.tm30 else {
             Issue.record("TM-30 needs coverage of 380 to 780 nm")
             return
         }
         #expect(tm30 == "TM-30 needs a spectrum that covers 380 to 780 nm.")
         #expect(Analyzer.statusNames(of: reading.raw).tm30 == "no_coverage")
-        if case .unavailable = reading.metrics {
+        guard case .available(let metrics) = reading.metrics else {
             Issue.record("metrics need no coverage of the visible range")
+            return
         }
+        #expect(metrics.minNm == 400)
+        #expect(metrics.maxNm == 700)
     }
 
     @Test(arguments: [
@@ -155,15 +153,5 @@ struct AnalysisTests {
         }
     }
 
-    @Test func displayRangeNarrowsTheMetricsButNotTheNativeSamples() throws {
-        let reading = CaptureSupport.reading(displayMinNm: 470, displayMaxNm: 630)
-        #expect(reading.samples.count == 661)
-        guard case .available(let metrics) = reading.metrics else {
-            Issue.record("metrics unavailable")
-            return
-        }
-        #expect(metrics.minNm == 470)
-        #expect(metrics.maxNm == 630)
-    }
 }
 }

@@ -55,8 +55,8 @@ Status evaluate(const Measurement &measurement, const Analysis &analysis, Report
     const double denominator = X + 15.0 * Y + 3.0 * Z;
     report.illuminance = analysis.lux;
     report.irradiance = integrate(measurement.spd);
-    report.minNm = measurement.minNm;
-    report.maxNm = measurement.maxNm;
+    report.minNm = measurement.spd.front().first;
+    report.maxNm = measurement.spd.back().first;
     report.x = analysis.x;
     report.y = analysis.y;
     report.u = 4.0 * X / denominator;

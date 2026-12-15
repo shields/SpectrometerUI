@@ -8,12 +8,11 @@ import Testing
 
 extension SerializedTests {
 struct CaptureTests {
-    @Test(arguments: [true, false])
-    func savesACompleteCapture(native: Bool) throws {
+    @Test(arguments: [Exposure.Mode.automatic, .manual])
+    func savesACompleteCapture(mode: Exposure.Mode) throws {
         let directory = try CaptureSupport.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let reading = CaptureSupport.reading(
-            mode: native ? .automatic : .manual, displayMinNm: native ? 340 : 470, displayMaxNm: native ? 1000 : 630)
+        let reading = CaptureSupport.reading(mode: mode)
         let capture = try Capture.save(reading, to: directory)
 
         #expect(capture.deletingLastPathComponent().lastPathComponent == "Captures")
@@ -38,7 +37,7 @@ struct CaptureTests {
         let meta = try CaptureSupport.json(capture)
         #expect(meta["samples"] as? Int == 661)
         #expect(meta["exposure_ms"] as? Double == 30)
-        #expect(meta["exposure_mode"] as? String == (native ? "automatic" : "manual"))
+        #expect(meta["exposure_mode"] as? String == (mode == .automatic ? "automatic" : "manual"))
         #expect(meta["exposure_status"] as? String == "NORMAL")
         #expect(meta["device"] as? String == CaptureSupport.device)
         #expect(meta["measured_at_utc"] as? String == "2026-01-02T03:04:05.678Z")
@@ -50,8 +49,8 @@ struct CaptureTests {
         #expect((tm30["cri_r"] as? [Double])?.count == 14)
         let metrics = try #require(meta["metrics"] as? [String: Any])
         #expect(metrics["status"] as? String == "ok")
-        #expect(metrics["first_nm"] as? Double == (native ? 340 : 470))
-        #expect(metrics["last_nm"] as? Double == (native ? 1000 : 630))
+        #expect(metrics["first_nm"] as? Double == 340)
+        #expect(metrics["last_nm"] as? Double == 1000)
         for key in ["illuminance_lx", "irradiance_W_m-2", "melanopic_edi_lx", "ppfd_umol_m-2_s-1"] {
             #expect((metrics[key] as? Double ?? 0) > 0, "\(key)")
         }
@@ -61,8 +60,8 @@ struct CaptureTests {
             "661 samples", "Exposure 30 ms", "Rf", "Rg", "Color vector graphic", "Local chroma shift", "Local hue shift",
             "Local color fidelity", "Rf,CES", "Relative power (equal luminance)", "NORMAL", "R1-R14", "Light metrics",
             "Illuminance (lx)", "Melanopic EDI (lx)", "PPFD",
-            native ? "between 340 and 1000 nm" : "between 470 and 630 nm",
-            native ? "automatic" : "manual",
+            "between 340 and 1000 nm",
+            mode == .automatic ? "automatic" : "manual",
         ] {
             #expect(html.contains(needle), "\(needle)")
         }
@@ -78,8 +77,7 @@ struct CaptureTests {
         let reading = Analyzer.analyze(
             RawReading(
                 device: "Y2 <test>", capturedAt: Date(timeIntervalSince1970: 1_767_323_045),
-                exposure: Exposure(milliseconds: 30, mode: .unknown, status: .normal), samples: zeros, frame: [],
-                displayMinNm: 340, displayMaxNm: 1000))
+                exposure: Exposure(milliseconds: 30, mode: .unknown, status: .normal), samples: zeros, frame: []))
         let capture = try Capture.save(reading, to: directory)
 
         guard case .unavailable(let reason) = reading.tm30 else {
@@ -121,7 +119,7 @@ struct CaptureTests {
         let reading = Analyzer.analyze(
             RawReading(
                 device: "x", capturedAt: .now, exposure: Exposure(milliseconds: 0, mode: .unknown, status: .unknown),
-                samples: [], frame: [], displayMinNm: 0, displayMaxNm: 0))
+                samples: [], frame: []))
         #expect(throws: Y2Error("Only a live reading from a Y2 spectrometer can be saved as a capture")) {
             try Capture.save(reading, to: directory)
         }

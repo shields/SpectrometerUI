@@ -53,26 +53,14 @@ public enum Analyzer {
     }
 
     private static func measurement(of raw: RawReading) -> ColorCore.Measurement {
-        var native = ColorCore.Data()
-        native.reserve(raw.samples.count)
+        var spd = ColorCore.Data()
+        spd.reserve(raw.samples.count)
         for sample in raw.samples {
-            native.push_back(Entry(first: sample.wavelength, second: sample.irradiance))
-        }
-
-        var displayed = ColorCore.Data()
-        for sample in raw.samples where sample.wavelength >= raw.displayMinNm && sample.wavelength <= raw.displayMaxNm {
-            displayed.push_back(Entry(first: sample.wavelength, second: sample.irradiance))
+            spd.push_back(Entry(first: sample.wavelength, second: sample.irradiance))
         }
 
         var result = ColorCore.Measurement()
-        result.nativeSpd = native
-        result.spd = displayed
-        result.minNm = raw.displayMinNm
-        result.maxNm = raw.displayMaxNm
-        if !raw.samples.isEmpty, let first = displayed.first, let last = displayed.last {
-            result.minNm = first.first
-            result.maxNm = last.first
-        }
+        result.spd = spd
         result.exposure.fromDevice = !raw.frame.isEmpty
         result.exposure.mode =
             switch raw.exposure.mode {

@@ -576,7 +576,7 @@ struct MetricsBody: View {
             Metric(name: "Illuminance", value: number(result.illuminance, 1) + " lx",
                    caption: "Light on a surface as the eye sees it"),
             Metric(name: "Melanopic EDI", value: number(result.melanopicEdi, 1) + " lx",
-                   caption: "Daylight lux with the same circadian effect"),
+                   caption: "D65 lux of equal melanopic effect (CIE S 026)"),
             Metric(name: "Irradiance", value: number(result.irradiance, 3) + " W/m²",
                    caption: "Total power from \(number(result.minNm, 0)) to \(number(result.maxNm, 0)) nm"),
             Metric(name: "PPFD", value: number(result.ppfd, 2) + " µmol/m²/s",
@@ -601,7 +601,7 @@ struct MetricsBody: View {
             Metric(name: "S/P ratio", value: number(result.spRatio, 2),
                    caption: "Night (rod) vision effect relative to day vision"),
             Metric(name: "Melanopic DER", value: number(result.melanopicDer, 3),
-                   caption: "Circadian effect per lux relative to D65 daylight")
+                   caption: "Melanopic effect per lux relative to D65 (CIE S 026)")
         ]
     }
 }

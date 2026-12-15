@@ -35,7 +35,7 @@ bool allFinite(const ranges::range auto &values)
 
 Status evaluate(const Measurement &measurement, Report &report)
 {
-    const auto &spd = measurement.nativeSpd;
+    const auto &spd = measurement.spd;
     if (spd.empty() || spd.front().first > 380.0 || spd.back().first < 780.0)
         return Status::NoCoverage;
     switch (Metrics::exposure(measurement))

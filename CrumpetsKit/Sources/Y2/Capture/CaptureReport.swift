@@ -254,7 +254,7 @@ enum CaptureReport {
         let duv = metrics.cct != nil ? F.num(metrics.duv ?? 0, 4) : none
         let dominant = metrics.dominantWavelength.map { F.num($0, 0) } ?? none
         return
-            "<p>Calculated from the measured spectrum between \(F.general(metrics.minNm)) and \(F.general(metrics.maxNm)) nm.</p><dl>"
+            "<p>Calculated from the measured spectrum between \(F.general(metrics.minNm)) and \(F.general(metrics.maxNm)) nm. Melanopic EDI and DER follow CIE S 026, relative to CIE D65; WELL v2 equivalent melanopic lux and M/P ratios are about 1.104 times these values.</p><dl>"
             + item("Illuminance (lx)", F.num(metrics.illuminance, 1))
             + item("Melanopic EDI (lx)", F.num(metrics.melanopicEdi, 1))
             + item("Irradiance (W/m²)", F.num(metrics.irradiance, 3))

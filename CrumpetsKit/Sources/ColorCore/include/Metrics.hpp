@@ -21,9 +21,8 @@ enum class Status
 // reading must report a normal exposure.
 Status exposure(const Measurement &measurement);
 
-// Every value is finite when status is Ok. The values describe measurement.spd, which runs from
-// minNm to maxNm and is narrower than measurement.nativeSpd when a wavelength range was chosen for
-// the display. cct and duv are 0 when the CCT is outside 1000 to 25000 K; beyond a Duv of 0.05 the
+// Every value is finite when status is Ok. minNm and maxNm are the first and last wavelengths of
+// measurement.spd. cct and duv are 0 when the CCT is outside 1000 to 25000 K; beyond a Duv of 0.05 the
 // CCT is only nominal. dominantWavelength is 0 for a purple, which has none.
 struct Report
 {

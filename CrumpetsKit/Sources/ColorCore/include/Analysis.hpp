@@ -30,13 +30,10 @@ struct ExposureInfo
     ExposureMode mode = ExposureMode::Unknown;
 };
 
-// spd is nativeSpd restricted to minNm through maxNm, the range chosen for the display.
+// spd is the measured spectrum, ascending in wavelength.
 struct Measurement
 {
     Data spd;
-    Data nativeSpd;
-    double minNm = 0.0;
-    double maxNm = 0.0;
     ExposureInfo exposure;
 };
 
@@ -75,7 +72,6 @@ struct Analysis
 
     double melanopic = 0.0;
     double melanopicLux = 0.0;
-    double melanopicRatio = 0.0;
     double mder = 0.0;
 
     double par = 0.0;

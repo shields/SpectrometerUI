@@ -17,7 +17,8 @@ Analysis analyze(const Measurement &measurement)
 {
     constexpr double luxMultiplier = 683.002;
     constexpr double scotopicMultiplier = 1700.06;
-    constexpr double melanopicLuxMultiplier = 1.1038848;
+    // K_mel,v^D65 in W/lm: the melanopic irradiance per lux of CIE D65, from CIE S 026.
+    constexpr double melanopicEfficacyD65 = 1.3262e-3;
 
     Analysis result;
     if (measurement.spd.empty())
@@ -78,7 +79,7 @@ Analysis analyze(const Measurement &measurement)
         {
             result.melanopic += getNormalizedIrradiance(wavelength, MelanopicAction::step) * multiplier;
         }
-        result.melanopicLux = result.melanopic * luxMultiplier * melanopicLuxMultiplier;
+        result.melanopicLux = result.melanopic / melanopicEfficacyD65;
         dsi.reset();
 
         const auto visData = views::iota(380) | views::take(g_limitedVisSize) | views::transform([&dsi](double wavelength) {
@@ -95,10 +96,6 @@ Analysis analyze(const Measurement &measurement)
         }
     }
 
-    if (!nearZero(result.luminousEfficiency))
-    {
-        result.melanopicRatio = result.melanopic / result.luminousEfficiency;
-    }
     if (!nearZero(result.lux))
     {
         result.spRatio = result.scotopic / result.lux;

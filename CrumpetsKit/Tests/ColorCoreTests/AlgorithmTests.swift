@@ -63,6 +63,19 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         #expect(analysis.tm30Rfi.empty())
     }
 
+    @Test func melanopicDerOfD65IsOne() throws {
+        let script = """
+            import colour
+            sd = colour.SDS_ILLUMINANTS['D65'].copy().align(colour.SpectralShape(380, 780, 1))
+            print(' '.join(f'{value:.17g}' for value in sd.values))
+
+            """
+        let d65 = try parseNumbers(runPython(script: script), count: limitedVisSize)
+        let analysis = ColorCore.analyze(measurement(nativeSpectrum(d65)))
+        compareNear(analysis.mder, 1.0, 5e-5)
+        compareNear(analysis.melanopicLux, analysis.lux, 5e-5 * analysis.lux)
+    }
+
     @Test(arguments: Sample.allCases)
     func dominantWavelength(sample: Sample) throws {
         let xyz = xyzFromSpdLimited(try sampleSpectrum(sample))
@@ -411,10 +424,7 @@ struct MetricsStatusCase: Sendable, CustomTestStringConvertible {
 
 // Fills the fields of Analysis that Metrics.report reads.
 func metricsMeasurement(_ spd: [Double]) -> (measurement: ColorCore.Measurement, analysis: Analysis) {
-    var reading = measurement(nativeSpectrum(spd))
-    reading.spd = reading.nativeSpd
-    reading.minNm = 380.0
-    reading.maxNm = 780.0
+    let reading = measurement(nativeSpectrum(spd))
     var analysis = Analysis()
     let xyz = xyzFromSpdLimited(spd)
     analysis.X = xyz.X

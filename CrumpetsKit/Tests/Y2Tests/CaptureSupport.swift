@@ -38,18 +38,16 @@ enum CaptureSupport {
         (0..<count).map { Sample(wavelength: Double(340 + $0), irradiance: irradiance(first + $0)) }
     }
 
-    /// A reading as the protocol engine delivers it from `frame(first:)`, analysed over the display range.
+    /// A reading as the protocol engine delivers it from `frame(first:)`.
     static func reading(
-        first: Int = 1000, mode: Exposure.Mode = .automatic, displayMinNm: Double = 340, displayMaxNm: Double = 1000,
-        status: Exposure.Status = .normal, samples customSamples: [Sample]? = nil, device: String = device,
+        first: Int = 1000, mode: Exposure.Mode = .automatic, status: Exposure.Status = .normal, samples customSamples: [Sample]? = nil, device: String = device,
         frame customFrame: [UInt8]? = nil, milliseconds: Double = 30
     ) -> Reading {
         Analyzer.analyze(
             RawReading(
                 device: device, capturedAt: capturedAt,
                 exposure: Exposure(milliseconds: milliseconds, mode: mode, status: status),
-                samples: customSamples ?? samples(first: first), frame: customFrame ?? frame(first: first),
-                displayMinNm: displayMinNm, displayMaxNm: displayMaxNm))
+                samples: customSamples ?? samples(first: first), frame: customFrame ?? frame(first: first)))
     }
 
     static func temporaryDirectory() throws -> URL {

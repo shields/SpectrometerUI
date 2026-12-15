@@ -62,8 +62,7 @@ struct Replay {
             #expect(reading.exposure.mode == .automatic)
             #expect(reading.exposure.status == .normal)
             #expect(reading.raw.frame == actual)
-            #expect(reading.raw.displayMinNm == 340)
-            #expect(reading.raw.displayMaxNm == 1000)
+            #expect(reading.samples.first?.wavelength == 340)
             #expect(reading.samples.count == 661)
             #expect(reading.samples.last?.wavelength == 1000)
             for (index, sample) in reading.samples.enumerated() {

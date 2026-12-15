@@ -82,25 +82,17 @@ public struct RawReading: Sendable {
     public let device: String
     public let capturedAt: Date
     public let exposure: Exposure
-    /// The whole native range, ascending in wavelength.
+    /// The device's whole range, ascending in wavelength.
     public let samples: [Sample]
     /// The data frame exactly as received, including header and checksum.
     public let frame: [UInt8]
-    /// The wavelength range chosen for the display; the analysis covers only this range.
-    public let displayMinNm: Double
-    public let displayMaxNm: Double
 
-    public init(
-        device: String, capturedAt: Date, exposure: Exposure, samples: [Sample], frame: [UInt8],
-        displayMinNm: Double, displayMaxNm: Double
-    ) {
+    public init(device: String, capturedAt: Date, exposure: Exposure, samples: [Sample], frame: [UInt8]) {
         self.device = device
         self.capturedAt = capturedAt
         self.exposure = exposure
         self.samples = samples
         self.frame = frame
-        self.displayMinNm = displayMinNm
-        self.displayMaxNm = displayMaxNm
     }
 }
 
