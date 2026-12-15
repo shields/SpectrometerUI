@@ -46,7 +46,7 @@ make test
 The app runs on macOS 15 or later and on iPads with an M-series chip running iPadOS 26 or later. The [iPad guide](ipad/README.md) covers its USB driver, signing and TestFlight.
 
 ## License
-Crumpets is licensed under the BSD 3-Clause License; see [LICENSE](LICENSE). It is a fork of [SpectrometerUI](https://github.com/zaps166/SpectrometerUI) by Błażej Szczygieł. Source files with an `SPDX-FileCopyrightText` line name their copyright holders there. `tools/gitcalver.sh` is vendored from gitcalver under the MIT License, as its header states.
+Crumpets is licensed under the BSD 3-Clause License; see [LICENSE](LICENSE). It is a fork of [SpectrometerUI](https://github.com/zaps166/SpectrometerUI) by Błażej Szczygieł. Source files with an `SPDX-FileCopyrightText` line name their copyright holders there. `tools/gitcalver.sh` is vendored from gitcalver under the MIT License, as its header states. The apps show the license in the Mac app's About window and, on the iPad, in Settings → Apps → Crumpets → Acknowledgements.
 
 ## AI Contributions
 The following parts of the program were in large part written by AI and validated by comparing their outputs against the Python colour-science library:

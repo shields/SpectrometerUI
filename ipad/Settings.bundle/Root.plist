@@ -10,6 +10,18 @@
 			<key>FooterText</key>
 			<string>Crumpets reads the Y2 through its USB driver, which must be turned on.</string>
 		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+			<key>Title</key>
+			<string>Acknowledgements</string>
+			<key>File</key>
+			<string>Acknowledgements</string>
+		</dict>
 	</array>
 </dict>
 </plist>

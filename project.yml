@@ -45,7 +45,14 @@ targets:
         excludes:
           - "**/.claude"
       - path: ipad/Assets.xcassets
-      - path: ipad/Settings.bundle
+      # Root.plist is copied on its own because the license build phase also writes into the built
+      # Settings.bundle. Xcode copies a folder resource again on every build once another phase has changed
+      # the copy, which reruns the license phase and code signing each time.
+      - path: ipad/Settings.bundle/Root.plist
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: Settings.bundle
       - path: ipad/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
@@ -53,6 +60,14 @@ targets:
         product: Y2
       - target: Y2Driver
         embed: true
+    postBuildScripts:
+      - name: Add the license to Settings
+        script: '"$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_0" settings "$SCRIPT_OUTPUT_FILE_0"'
+        inputFiles:
+          - $(SRCROOT)/LICENSE
+          - $(SRCROOT)/tools/license-resources.sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Settings.bundle/Acknowledgements.plist
     settings:
       base:
         PRODUCT_NAME: Crumpets
@@ -74,6 +89,14 @@ targets:
     dependencies:
       - package: CrumpetsKit
         product: Y2
+    postBuildScripts:
+      - name: Add the license to the About window
+        script: '"$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_0" html "$SCRIPT_OUTPUT_FILE_0"'
+        inputFiles:
+          - $(SRCROOT)/LICENSE
+          - $(SRCROOT)/tools/license-resources.sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Credits.html
     settings:
       base:
         PRODUCT_NAME: Crumpets
