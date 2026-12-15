@@ -211,19 +211,18 @@ public enum Tm30Outcome: Sendable {
     case unavailable(String)
 }
 
-/// Illuminance and melanopicEdi are in lux, irradiance (over minNm to maxNm), blueLightHazard and par in
-/// W/m2, blueLightEfficacy in W/lm and ppfd in umol/(m2 s). cct, duv and dominantWavelength are nil when
-/// the CCT is outside 1000 to 25000 K or the colour is a purple, respectively.
+/// Illuminance and melanopicEdi are in lux, irradiance (over minNm to maxNm) and par in W/m2, and ppfd
+/// in umol/(m2 s). cct, duv and dominantWavelength are nil when the CCT is outside 1000 to 25000 K or
+/// the colour is a purple, respectively.
 public struct MetricsResult: Sendable {
     public let illuminance, irradiance, minNm, maxNm, x, y, u, v, peakWavelength: Double
     public let cct, duv, dominantWavelength: Double?
-    public let spRatio, melanopicEdi, melanopicDer, blueLightHazard, blueLightEfficacy, par, ppfd: Double
+    public let spRatio, melanopicEdi, melanopicDer, par, ppfd: Double
 
     public init(
         illuminance: Double, irradiance: Double, minNm: Double, maxNm: Double, x: Double, y: Double,
         u: Double, v: Double, peakWavelength: Double, cct: Double?, duv: Double?, dominantWavelength: Double?,
-        spRatio: Double, melanopicEdi: Double, melanopicDer: Double, blueLightHazard: Double,
-        blueLightEfficacy: Double, par: Double, ppfd: Double
+        spRatio: Double, melanopicEdi: Double, melanopicDer: Double, par: Double, ppfd: Double
     ) {
         self.illuminance = illuminance
         self.irradiance = irradiance
@@ -240,8 +239,6 @@ public struct MetricsResult: Sendable {
         self.spRatio = spRatio
         self.melanopicEdi = melanopicEdi
         self.melanopicDer = melanopicDer
-        self.blueLightHazard = blueLightHazard
-        self.blueLightEfficacy = blueLightEfficacy
         self.par = par
         self.ppfd = ppfd
     }

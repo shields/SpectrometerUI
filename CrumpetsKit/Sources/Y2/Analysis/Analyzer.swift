@@ -139,7 +139,6 @@ public enum Analyzer {
             cct: report.cct > 0 ? report.cct : nil, duv: report.cct > 0 ? report.duv : nil,
             dominantWavelength: report.dominantWavelength > 0 ? report.dominantWavelength : nil,
             spRatio: report.spRatio, melanopicEdi: report.melanopicEdi, melanopicDer: report.melanopicDer,
-            blueLightHazard: report.blueLightHazard, blueLightEfficacy: report.blueLightEfficacy,
             par: report.par, ppfd: report.ppfd)
     }
 

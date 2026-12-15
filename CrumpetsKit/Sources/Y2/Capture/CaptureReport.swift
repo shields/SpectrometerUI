@@ -268,8 +268,6 @@ enum CaptureReport {
             + item("Peak wavelength (nm)", F.num(metrics.peakWavelength, 0))
             + item("S/P ratio", F.num(metrics.spRatio, 2))
             + item("Melanopic DER", F.num(metrics.melanopicDer, 3))
-            + item("Blue-light hazard E<sub>B</sub> (W/m²)", F.num(metrics.blueLightHazard, 4))
-            + item("Blue-light hazard efficacy K<sub>B,v</sub> (mW/lm)", F.num(metrics.blueLightEfficacy * 1000.0, 3))
             + "</dl>"
     }
 }

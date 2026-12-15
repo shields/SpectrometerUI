@@ -69,8 +69,8 @@ struct AnalysisTests {
         #expect(metrics.minNm == (native ? 340 : 470))
         #expect(metrics.maxNm == (native ? 1000 : 630))
         for value in [
-            metrics.illuminance, metrics.melanopicEdi, metrics.melanopicDer, metrics.spRatio,
-            metrics.blueLightHazard, metrics.blueLightEfficacy, metrics.par, metrics.ppfd,
+            metrics.illuminance, metrics.melanopicEdi, metrics.melanopicDer, metrics.spRatio, metrics.par,
+            metrics.ppfd,
         ] {
             #expect(value.isFinite && value > 0)
         }

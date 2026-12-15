@@ -43,8 +43,6 @@ struct Report
     double spRatio = 0.0;
     double melanopicEdi = 0.0;
     double melanopicDer = 0.0;
-    double blueLightHazard = 0.0;
-    double blueLightEfficacy = 0.0;
     double par = 0.0;
     double ppfd = 0.0;
 };

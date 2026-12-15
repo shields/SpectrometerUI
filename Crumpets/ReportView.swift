@@ -601,11 +601,7 @@ struct MetricsBody: View {
             Metric(name: "S/P ratio", value: number(result.spRatio, 2),
                    caption: "Night (rod) vision effect relative to day vision"),
             Metric(name: "Melanopic DER", value: number(result.melanopicDer, 3),
-                   caption: "Circadian effect per lux relative to D65 daylight"),
-            Metric(name: "Blue-light hazard EB", value: number(result.blueLightHazard, 4) + " W/m²",
-                   caption: "Weighted for retinal blue-light hazard (IEC 62471)"),
-            Metric(name: "Blue-light efficacy KB,v", value: number(result.blueLightEfficacy * 1000, 3) + " mW/lm",
-                   caption: "Blue-light hazard per lumen of light")
+                   caption: "Circadian effect per lux relative to D65 daylight")
         ]
     }
 }
@@ -845,8 +841,7 @@ func previewResult() -> Tm30Result {
 func previewMetrics() -> MetricsResult {
     MetricsResult(illuminance: 512.3, irradiance: 1.874, minNm: 340, maxNm: 1000, x: 0.3805, y: 0.3768,
                   u: 0.2253, v: 0.5020, peakWavelength: 451, cct: 4000, duv: 0.0021, dominantWavelength: 582,
-                  spRatio: 1.52, melanopicEdi: 301.6, melanopicDer: 0.589, blueLightHazard: 0.1873,
-                  blueLightEfficacy: 0.000366, par: 1.523, ppfd: 7.12)
+                  spRatio: 1.52, melanopicEdi: 301.6, melanopicDer: 0.589, par: 1.523, ppfd: 7.12)
 }
 
 func previewSamples() -> [Sample] {

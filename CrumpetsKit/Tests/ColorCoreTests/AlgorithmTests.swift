@@ -265,7 +265,11 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         compareExact(report.dominantWavelength, analysis.dominantWavelength)
         #expect(report.dominantWavelength > 0.0)
         compareExact(report.melanopicEdi, 400.0)
-        compareExact(report.blueLightEfficacy, 0.25 / analysis.lux)
+        compareExact(report.melanopicDer, 400.0 / analysis.lux)
+        compareExact(report.spRatio, 1.5)
+        compareExact(report.par, 2.0)
+        compareExact(report.ppfd, 9.0)
+        compareExact(report.peakWavelength, analysis.peakWavelength)
         let denominator = analysis.X + 15.0 * analysis.Y + 3.0 * analysis.Z
         compareNear(report.u, 4.0 * analysis.X / denominator, 1e-12)
         compareNear(report.v, 9.0 * analysis.Y / denominator, 1e-12)
@@ -430,7 +434,6 @@ func metricsMeasurement(_ spd: [Double]) -> (measurement: ColorCore.Measurement,
     analysis.spRatio = 1.5
     analysis.melanopicLux = 400.0
     analysis.mder = 400.0 / analysis.lux
-    analysis.eb = 0.25
     analysis.par = 2.0
     analysis.ppfd = 9.0
     return (reading, analysis)

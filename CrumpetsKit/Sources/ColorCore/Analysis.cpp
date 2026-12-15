@@ -8,7 +8,6 @@
 #include "Tm30.hpp"
 #include "Ohno2013.hpp"
 #include "DataSeqIterp.hpp"
-#include "BlueLightHazardData.hpp"
 #include "LuminousEfficiencyData.hpp"
 #include "MelanopicActionData.hpp"
 #include "ErythemalActionData.hpp"
@@ -78,12 +77,6 @@ Analysis analyze(const Measurement &measurement)
         }
         dsi.reset();
 
-        for (auto &&[wavelength, multiplier] : BlueLightHazard::data)
-        {
-            result.eb += getNormalizedIrradiance(wavelength, BlueLightHazard::step) * multiplier;
-        }
-        dsi.reset();
-
         for (auto &&[wavelength, multiplier] : MelanopicAction::data)
         {
             result.melanopic += getNormalizedIrradiance(wavelength, MelanopicAction::step) * multiplier;
@@ -121,7 +114,6 @@ Analysis analyze(const Measurement &measurement)
     if (!nearZero(result.luminousEfficiency))
     {
         result.melanopicRatio = result.melanopic / result.luminousEfficiency;
-        result.blueRatio = result.eb / result.luminousEfficiency;
     }
     if (!nearZero(result.lux))
     {

@@ -130,8 +130,6 @@ public enum Capture {
             light["sp_ratio"] = .number(metrics.spRatio)
             light["melanopic_edi_lx"] = .number(metrics.melanopicEdi)
             light["melanopic_der"] = .number(metrics.melanopicDer)
-            light["blue_light_hazard_W_m-2"] = .number(metrics.blueLightHazard)
-            light["blue_light_hazard_efficacy_W_lm-1"] = .number(metrics.blueLightEfficacy)
             light["par_W_m-2"] = .number(metrics.par)
             light["ppfd_umol_m-2_s-1"] = .number(metrics.ppfd)
         }

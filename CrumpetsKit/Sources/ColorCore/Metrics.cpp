@@ -71,15 +71,13 @@ Status evaluate(const Measurement &measurement, const Analysis &analysis, Report
     report.spRatio = analysis.spRatio;
     report.melanopicEdi = analysis.melanopicLux;
     report.melanopicDer = analysis.mder;
-    report.blueLightHazard = analysis.eb;
-    report.blueLightEfficacy = analysis.eb / analysis.lux;
     report.par = analysis.par;
     report.ppfd = analysis.ppfd;
 
     const bool finite = ranges::all_of(
         array{report.irradiance, report.minNm, report.maxNm, report.x, report.y, report.u, report.v, report.cct,
               report.duv, report.peakWavelength, report.dominantWavelength, report.spRatio, report.melanopicEdi,
-              report.melanopicDer, report.blueLightHazard, report.blueLightEfficacy, report.par, report.ppfd},
+              report.melanopicDer, report.par, report.ppfd},
         [](double value) { return isfinite(value); });
     return finite ? Status::Ok : Status::NotFinite;
 }
