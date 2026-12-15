@@ -64,6 +64,60 @@ extension SerializedTests {
             #expect(fake.failures.all == [])
         }
 
+        struct StreamedFrameRow: Sendable, CustomTestStringConvertible {
+            let name: String
+            let frame: [UInt8]
+            let samples: Int
+            var error = ""
+
+            var testDescription: String { name }
+
+            static let all = [
+                StreamedFrameRow(name: "same-range", frame: response(MessageType.getRange, rangePayload), samples: 661),
+                // A one-sample spectrum decodes only with the range 0 to 0 nm.
+                StreamedFrameRow(
+                    name: "zero-range", frame: response(MessageType.getRange, [0, 0, 0, 0]), samples: 1,
+                    error: "wavelength range changed"),
+                StreamedFrameRow(
+                    name: "other-id", frame: response(MessageType.getDeviceID, Array((deviceID + "X").utf8)),
+                    samples: 661, error: "device ID changed"),
+            ]
+        }
+
+        @Test(arguments: StreamedFrameRow.all)
+        func streamingSessionAcceptsOnlyTheCheckedRangeAndID(row: StreamedFrameRow) async throws {
+            let port = try FakePort()
+            let fake = FakeY2(port: port, behavior: FakeBehavior())
+            defer { fake.shutdown() }
+            let first = Double(Float(1000) / 1e6)
+            let session = startSession(path: port.path)
+            defer { session.stop() }
+            let probe = SessionProbe(session)
+            #expect(await waitUntil(.seconds(12)) { probe.readings.contains { $0.samples.first?.irradiance == first } })
+
+            let before = probe.readings.count
+            fake.send(row.frame + measurement(first: 0, count: row.samples))
+            if row.error.isEmpty {
+                #expect(
+                    await waitUntil(.seconds(3)) {
+                        probe.readings.dropFirst(before).contains { $0.samples.first?.irradiance == 0 }
+                    })
+                session.stop()
+                fake.send(measurement(first: 0, count: 661))
+            }
+            #expect(await session.waitUntilFinished(timeout: .seconds(12)))
+            #expect(await waitUntil(.seconds(5)) { probe.finished })
+            if row.error.isEmpty {
+                #expect(probe.error == nil)
+            } else {
+                let failure = try #require(probe.error)
+                #expect(failure.contains(row.error), "\(failure)")
+            }
+            #expect(probe.readings.allSatisfy { $0.samples.count == 661 && $0.device == deviceID })
+            #expect(fake.stoppedWhileLive)
+            #expect(fake.failures.all == [])
+        }
+
         @Test func stopAllStopsLiveSessionsAndEndsTheirStreams() async throws {
             let port = try FakePort()
             let fake = FakeY2(port: port, behavior: FakeBehavior())

@@ -21,8 +21,10 @@ final class Engine {
     private var received: [UInt8] = []
     private var damagedFrames = 0
     private var deviceID = ""
+    private var deviceIDChecked = false
     private var minNm = 0.0
     private var maxNm = 0.0
+    private var rangeChecked = false
     private var exposureMilliseconds = 0.0
     private var exposureMode: UInt8?
     private var working = false
@@ -51,10 +53,12 @@ final class Engine {
             if !deviceID.hasPrefix("Y2") {
                 throw ProtocolError.fatal("The connected serial device did not identify as a Y2 spectrometer")
             }
+            deviceIDChecked = true
             try transfer(MessageType.getRange)
             if minNm <= 0.0 || maxNm < minNm {
                 throw ProtocolError.fatal("Unable to get the device range")
             }
+            rangeChecked = true
             try transfer(MessageType.getExposure)
             if exposureMilliseconds < 0.0 {
                 throw ProtocolError.fatal("Unable to get exposure time")
@@ -399,11 +403,23 @@ final class Engine {
             break
         case MessageType.getDeviceID:
             guard !data.isEmpty else { throw malformed }
-            deviceID = String(data.map { Character(Unicode.Scalar($0)) })
+            let id = String(data.map { Character(Unicode.Scalar($0)) })
+            if deviceIDChecked && id != deviceID {
+                throw ProtocolError.read(reason: "The device ID changed. Unplug it and connect it again.")
+            }
+            deviceID = id
         case MessageType.getRange:
             guard data.count == 4 else { throw malformed }
-            minNm = Double(Wire.uint16LE(data, 0))
-            maxNm = Double(Wire.uint16LE(data, 2))
+            let reportedMin = Double(Wire.uint16LE(data, 0))
+            let reportedMax = Double(Wire.uint16LE(data, 2))
+            // Spectra are decoded with the range that run() checked. A reply to a GET_RANGE that stopStreaming sent can
+            // arrive after stopStreaming returns, so the same range is accepted.
+            if rangeChecked && (reportedMin != minNm || reportedMax != maxNm) {
+                throw ProtocolError.read(
+                    reason: "The device's wavelength range changed. Unplug it and connect it again.")
+            }
+            minNm = reportedMin
+            maxNm = reportedMax
         case MessageType.getExposureMode:
             guard data.count == 1 else { throw malformed }
             exposureMode = data[0]

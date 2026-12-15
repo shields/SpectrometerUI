@@ -29,6 +29,23 @@ struct ReplayRow: Sendable, CustomTestStringConvertible {
         ReplayRow(name: "stray-sample-before-mode", behavior: FakeBehavior(strayDataBeforeMode: 1)),
         ReplayRow(
             name: "malformed-stray-before-id", error: "payload length", behavior: FakeBehavior(strayDataBeforeID: 0)),
+        ReplayRow(name: "same-range-before-mode", behavior: FakeBehavior(rangeBeforeMode: rangePayload)),
+        ReplayRow(
+            name: "zero-range-before-mode", error: "wavelength range changed",
+            behavior: FakeBehavior(rangeBeforeMode: [0, 0, 0, 0])),
+        ReplayRow(
+            name: "shifted-range-before-mode", error: "wavelength range changed",
+            behavior: FakeBehavior(rangeBeforeMode: [0x55, 0x01, 0xE9, 0x03])),
+        ReplayRow(
+            name: "shifted-min-before-mode", error: "wavelength range changed",
+            behavior: FakeBehavior(rangeBeforeMode: [0x55, 0x01, 0xE8, 0x03])),
+        ReplayRow(
+            name: "shifted-max-before-mode", error: "wavelength range changed",
+            behavior: FakeBehavior(rangeBeforeMode: [0x54, 0x01, 0xE9, 0x03])),
+        ReplayRow(name: "same-id-before-mode", behavior: FakeBehavior(deviceIDBeforeMode: deviceID)),
+        ReplayRow(
+            name: "other-id-before-mode", error: "device ID changed",
+            behavior: FakeBehavior(deviceIDBeforeMode: deviceID + "X")),
         ReplayRow(name: "streaming", behavior: FakeBehavior(streamingAtOpen: true)),
         ReplayRow(name: "native-streaming", behavior: FakeBehavior(streamingAtOpen: true)),
         ReplayRow(
