@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import os
 import SwiftUI
 import Y2
 
@@ -32,8 +31,6 @@ extension Color {
     var reading: Reading?
     var error: String?
     var driverSetting = DriverSetting.unknown(failure: nil)
-
-    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Crumpets", category: "driver")
 
     var canResume: Bool { paused || failedPorts != nil }
 
@@ -74,6 +71,11 @@ extension Color {
         }
     }
 
+    /// Why iPadOS did not say whether the driver is on, when it was asked and the query failed.
+    var driverSettingFailure: String? {
+        if case .unknown(let failure) = driverSetting { failure } else { nil }
+    }
+
     /// The name a serial port is shown by, such as cu.usbserial-110 for /dev/cu.usbserial-110.
     static func portName(_ id: String) -> String {
         URL(fileURLWithPath: id).lastPathComponent
@@ -99,9 +101,6 @@ extension Color {
         guard ports.isEmpty, inForeground, Discovery.unsupportedReason == nil else { return }
         let setting = await Task.detached { Discovery.driverSetting() }.value
         guard ports.isEmpty, setting != driverSetting else { return }
-        if case .unknown(let failure?) = setting {
-            Self.log.error("Could not read the driver setting: \(failure, privacy: .public)")
-        }
         driverSetting = setting
     }
     #endif

@@ -665,6 +665,11 @@ enum ReportTab: String, CaseIterable, Identifiable {
                     #if os(iOS)
                     if instrument.ports.isEmpty {
                         Text(instrument.noDeviceAdvice)
+                        if let failure = instrument.driverSettingFailure {
+                            Text("iPadOS did not say whether the driver is on: \(failure)")
+                                .font(.footnote)
+                                .textSelection(.enabled)
+                        }
                     }
                     #endif
                 }
