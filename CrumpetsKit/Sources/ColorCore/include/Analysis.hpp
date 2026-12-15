@@ -80,17 +80,16 @@ struct Analysis
     double melanopicLux = 0.0;
     double mder = 0.0;
 
-    double par = 0.0;
-    double ppfd = 0.0;
-
-    // Photon flux density in umol/(m2 s) of the ANSI/ASABE S640 bands: blue 400 to below 500 nm,
-    // green 500 to below 600 nm, red 600 to 700 nm and far-red above 700 to 800 nm. ppfd is the sum of the
-    // first three. A measurement that does not span a band gives that band a partial sum, which Metrics::report
-    // withholds.
+    // Photon flux density in umol/(m2 s) of the ANSI/ASABE S640 bands, each integrated with the trapezoid rule:
+    // blue 400 to 500 nm, green 500 to 600 nm, red 600 to 700 nm and far-red 700 to 800 nm. ppfd is the sum of the
+    // first three, and par the irradiance from 400 to 700 nm in W/m2. A measurement that does not span a band
+    // gives that band a partial sum, which Metrics::report withholds.
     double blueFlux = 0.0;
     double greenFlux = 0.0;
     double redFlux = 0.0;
     double farRedFlux = 0.0;
+    double ppfd = 0.0;
+    double par = 0.0;
 };
 
 Analysis analyze(const Measurement &measurement);

@@ -67,21 +67,22 @@ Analysis analyze(const Measurement &measurement)
         result.scotopic *= scotopicMultiplier;
         dsi.reset();
 
-        for (double wavelength : views::iota(400, 800 + 1))
+        for (int nm : views::iota(400, 800 + 1))
         {
             constexpr double hcNa = 119.626565582;
+            const double wavelength = nm;
             const double irradiance = getNormalizedIrradiance(wavelength);
             const double flux = (irradiance * wavelength) / hcNa;
-            if (wavelength < 500)
-                result.blueFlux += flux;
-            else if (wavelength < 600)
-                result.greenFlux += flux;
-            else if (wavelength <= 700)
-                result.redFlux += flux;
-            else
-                result.farRedFlux += flux;
-            if (wavelength <= 700)
-                result.par += irradiance;
+            // The trapezoid rule on the 1 nm grid: a sample on a band edge counts half in each band it bounds.
+            const auto addTo = [nm](double &sum, int from, int to, double value) {
+                if (nm >= from && nm <= to)
+                    sum += (nm == from || nm == to) ? value / 2.0 : value;
+            };
+            addTo(result.blueFlux, 400, 500, flux);
+            addTo(result.greenFlux, 500, 600, flux);
+            addTo(result.redFlux, 600, 700, flux);
+            addTo(result.farRedFlux, 700, 800, flux);
+            addTo(result.par, 400, 700, irradiance);
         }
         result.ppfd = result.blueFlux + result.greenFlux + result.redFlux;
         dsi.reset();

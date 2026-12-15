@@ -261,11 +261,8 @@ struct DesignIntentCase: Sendable, CustomTestStringConvertible {
     @Test func photonBands() throws {
         let hcNa = 119.626565582
         let irradiance = 0.25
-        var blue = 0.0, green = 0.0, red = 0.0, farRed = 0.0
-        for nm in 400...800 {
-            let flux = irradiance * Double(nm) / hcNa
-            if nm < 500 { blue += flux } else if nm < 600 { green += flux } else if nm <= 700 { red += flux } else { farRed += flux }
-        }
+        func band(_ from: Double, _ to: Double) -> Double { irradiance * (to * to - from * from) / 2 / hcNa }
+        let blue = band(400, 500), green = band(500, 600), red = band(600, 700), farRed = band(700, 800)
 
         let full = measurement((340...1000).map { Point(wavelength: Double($0), value: irradiance) })
         let analysis = ColorCore.analyze(full)
@@ -275,7 +272,7 @@ struct DesignIntentCase: Sendable, CustomTestStringConvertible {
         compareNear(analysis.farRedFlux, farRed, 1e-12 * farRed)
         #expect(analysis.ppfd == analysis.blueFlux + analysis.greenFlux + analysis.redFlux)
         compareNear(analysis.ppfd, blue + green + red, 1e-12 * analysis.ppfd)
-        compareNear(analysis.par, irradiance * 301.0, 1e-9)
+        compareNear(analysis.par, irradiance * 300.0, 1e-12)
         let report = Metrics.report(full, analysis)
         try #require(report.status == .Ok)
         #expect(report.parAvailable && report.blueAvailable && report.greenAvailable && report.redAvailable)
@@ -326,6 +323,21 @@ struct DesignIntentCase: Sendable, CustomTestStringConvertible {
             compareExact(narrowReport.greenFlux, 0.0)
             #expect(narrowReport.blueAvailable == blueAvailable, "\(range)")
             #expect(narrowReport.redAvailable == redAvailable, "\(range)")
+        }
+
+        for (edge, parWeight) in [(400, 0.5), (500, 1.0), (600, 1.0), (700, 0.5), (800, 0.0)] {
+            let spike = measurement((340...1000).map { Point(wavelength: Double($0), value: $0 == edge ? 1.0 : 0.0) })
+            let spikeAnalysis = ColorCore.analyze(spike)
+            let half = Double(edge) / 2 / hcNa
+            let fluxes = [
+                spikeAnalysis.blueFlux, spikeAnalysis.greenFlux, spikeAnalysis.redFlux, spikeAnalysis.farRedFlux,
+            ]
+            for (band, flux) in fluxes.enumerated() {
+                let from = 400 + 100 * band
+                compareNear(flux, edge == from || edge == from + 100 ? half : 0.0, 1e-15)
+            }
+            compareNear(spikeAnalysis.ppfd, parWeight * 2 * half, 1e-15)
+            compareNear(spikeAnalysis.par, parWeight, 1e-15)
         }
     }
 
