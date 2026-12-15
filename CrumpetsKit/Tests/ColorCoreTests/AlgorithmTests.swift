@@ -425,6 +425,26 @@ struct DesignIntentCase: Sendable, CustomTestStringConvertible {
         #expect((0..<3).contains { colors[0][$0] != colors[1][$0] })
     }
 
+    @Test func visibleValuesNeedTheSpectrumFrom380To780nm() throws {
+        for (range, covers) in [(380...780, true), (340...1000, true), (381...1000, false), (340...779, false)] {
+            let flat = measurement(range.map { Point(wavelength: Double($0), value: 0.01) })
+            let report = Metrics.report(flat, ColorCore.analyze(flat))
+            try #require(report.status == .Ok, "\(range)")
+            #expect(report.visibleAvailable == covers, "\(range)")
+            let visible = [
+                report.illuminance, report.x, report.y, report.u, report.v, report.cct, report.duv,
+                report.dominantWavelength, report.spRatio, report.sConeEdi, report.mConeEdi, report.lConeEdi,
+                report.rhodopicEdi, report.melanopicEdi, report.melanopicDer,
+            ]
+            if covers {
+                #expect(report.illuminance > 0 && report.x > 0 && report.cct > 0 && report.melanopicEdi > 0, "\(range)")
+            } else {
+                #expect(visible.allSatisfy { $0 == 0 }, "\(range)")
+            }
+            #expect(report.irradiance > 0 && report.peakWavelength > 0, "\(range)")
+        }
+    }
+
     @Test func metricsReport() throws {
         let led1 = try sampleSpectrum(.led1)
         var (reading, analysis) = metricsMeasurement(led1)

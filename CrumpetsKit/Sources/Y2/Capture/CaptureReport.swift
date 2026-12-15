@@ -418,12 +418,20 @@ enum CaptureReport {
     private static func metricsSection(_ metrics: MetricsResult) -> String {
         let none = "—"
         let nominal = abs(metrics.duv ?? 0) > 0.05
+        let visible = metrics.coversVisible
+        let needsVisible = "Needs a spectrum from 380 to 780 nm"
+        func value(_ number: Double?) -> String { number.map { significant($0) } ?? none }
+        func chromaticity(_ first: Double?, _ second: Double?) -> String {
+            guard let first, let second else { return none }
+            return F.num(first, 4) + ", " + F.num(second, 4)
+        }
         let dominant = metrics.dominantWavelength.map { F.num($0, 0) + " nm" }
+            ?? (visible ? "none: the color is a purple" : none)
         var page =
             "<p>Calculated from the measured spectrum between \(F.general(metrics.minNm)) and \(F.general(metrics.maxNm)) nm. Melanopic EDI and DER follow CIE S 026, relative to CIE D65; WELL v2 equivalent melanopic lux and M/P ratios are about 1.104 times these values.</p>"
         page += group(
             "Light level",
-            tile("Illuminance (lx)", main: [significant(metrics.illuminance)]),
+            tile("Illuminance (lx)", main: [value(metrics.illuminance)], note: visible ? nil : needsVisible),
             tile(
                 "Irradiance (W/m²)", main: [significant(metrics.irradiance)],
                 note: "Power from \(F.num(metrics.minNm, 0)) to \(F.num(metrics.maxNm, 0)) nm"))
@@ -432,28 +440,29 @@ enum CaptureReport {
             tile(
                 "CCT (K)", main: [metrics.cct.map { F.rounded($0, 0) } ?? none],
                 sub: metrics.duv.map { ["Duv " + F.num($0, 4)] } ?? [],
-                note: metrics.cct == nil ? "Defined from 1000 to 25000 K"
+                note: !visible ? needsVisible
+                    : metrics.cct == nil ? "Defined from 1000 to 25000 K"
                     : nominal ? "Nominal only: too far from the blackbody colors" : nil),
-            tile("x, y", main: [F.num(metrics.x, 4) + ", " + F.num(metrics.y, 4)]),
-            tile("u&prime;, v&prime;", main: [F.num(metrics.u, 4) + ", " + F.num(metrics.v, 4)]),
+            tile("x, y", main: [chromaticity(metrics.x, metrics.y)], note: visible ? nil : needsVisible),
+            tile("u&prime;, v&prime;", main: [chromaticity(metrics.u, metrics.v)], note: visible ? nil : needsVisible),
             tile(
                 "Peak wavelength (nm)", main: [F.num(metrics.peakWavelength, 0)],
-                sub: ["Dominant " + (dominant ?? "none: the color is a purple")]))
+                sub: ["Dominant " + dominant], note: visible ? nil : "Dominant needs a spectrum from 380 to 780 nm"))
         page += group(
             "Non-visual (CIE S 026)",
             tile(
-                "Melanopic EDI (lx)", main: [significant(metrics.melanopicEdi)],
-                sub: ["DER " + significant(metrics.melanopicDer)],
-                note: "Daylight-equivalent lux for melanopsin, at the sensor"),
+                "Melanopic EDI (lx)", main: [value(metrics.melanopicEdi)],
+                sub: ["DER " + value(metrics.melanopicDer)],
+                note: visible ? "Daylight-equivalent lux for melanopsin, at the sensor" : needsVisible),
             tile(
                 "Cone EDIs (lx)",
                 main: [
-                    "S " + significant(metrics.sConeEdi), "M " + significant(metrics.mConeEdi),
-                    "L " + significant(metrics.lConeEdi),
-                ]),
+                    "S " + value(metrics.sConeEdi), "M " + value(metrics.mConeEdi), "L " + value(metrics.lConeEdi),
+                ],
+                note: visible ? nil : needsVisible),
             tile(
-                "Rhodopic EDI (lx)", main: [significant(metrics.rhodopicEdi)],
-                sub: ["S/P ratio " + significant(metrics.spRatio)]))
+                "Rhodopic EDI (lx)", main: [value(metrics.rhodopicEdi)],
+                sub: ["S/P ratio " + value(metrics.spRatio)], note: visible ? nil : needsVisible))
         page += group(
             "Plants",
             tile(

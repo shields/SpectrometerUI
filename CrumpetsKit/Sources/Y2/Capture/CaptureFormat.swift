@@ -148,6 +148,7 @@ enum CaptureFormat {
 /// A JSON value written with sorted object keys, four spaces per level and a newline after the last brace.
 indirect enum CaptureJSON {
     case null
+    case bool(Bool)
     case integer(Int)
     case number(Double)
     case string(String)
@@ -166,6 +167,8 @@ indirect enum CaptureJSON {
         switch self {
         case .null:
             text += "null"
+        case .bool(let value):
+            text += value ? "true" : "false"
         case .integer(let value):
             text += String(value)
         case .number(let value):

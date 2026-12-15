@@ -29,6 +29,8 @@ Color Rendition needs a spectrum that covers 380–780 nm and a CCT from 1150 K 
 - **Non-visual (CIE S 026):** the α-opic equivalent daylight (D65) illuminances. Melanopic EDI with DER, the S-, M- and L-cone EDIs, and rhodopic EDI with the S/P ratio. WELL v2's equivalent melanopic lux (EML) is about 1.104 times melanopic EDI. These are values at the sensor, not at the eye, so the app shows no health thresholds.
 - **Plants:** PPFD with PAR over 400–700 nm, and photon flux in the blue, green, red and far-red bands of ANSI/ASABE S640 (400–500, 500–600, 600–700 and 700–800 nm).
 
+A value shows a dash (—) when the spectrum does not cover the range it is defined over: 380–780 nm for illuminance, the non-visual values and every color value except peak wavelength, and its own band for each plant value. The Y2 measures 340–1000 nm, so this applies only to a device that reports a narrower range.
+
 On the Mac, hover over a chart or the color vector graphic to see exact values; on the iPad, tap it. **Pause** stops acquisition and keeps the last reading on screen, and **Resume** continues. If the Y2 stops with an error, the app waits until you choose **Resume** or the Y2 is connected again.
 
 ### Captures

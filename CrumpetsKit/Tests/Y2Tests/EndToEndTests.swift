@@ -40,7 +40,7 @@ extension SerializedTests {
             }
             #expect(tm30.hues.count == 16)
             #expect(tm30.samples.count == 99)
-            #expect(metrics.illuminance > 0)
+            #expect((metrics.illuminance ?? 0) > 0)
 
             session.stop()
             fake.send(measurement(first: 0, count: 661))

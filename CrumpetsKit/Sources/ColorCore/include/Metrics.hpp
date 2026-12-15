@@ -24,9 +24,15 @@ Status exposure(const Measurement &measurement);
 // Every value is finite when status is Ok. minNm and maxNm are the first and last wavelengths of
 // measurement.spd. cct and duv are 0 when the CCT is outside 1000 to 25000 K; beyond a Duv of 0.05 the
 // CCT is only nominal. dominantWavelength is 0 for a purple, which has none.
+//
+// visibleAvailable is false when measurement.spd does not span 380 to 780 nm, the range over which TM-30 and
+// CIE S 026 compute; illuminance, the chromaticities, cct, duv, dominantWavelength, spRatio and the α-opic values
+// are then 0, since their weighting functions would see only part of the spectrum. The V(λ) and CIE 1931 tables
+// run from 360 to 830 nm, but outside 380 to 780 nm their weights are negligible.
 struct Report
 {
     Status status = Status::NoSignal;
+    bool visibleAvailable = false;
     double illuminance = 0.0;
     double irradiance = 0.0;
     double minNm = 0.0;

@@ -343,6 +343,39 @@ struct CaptureTests {
         #expect(html.contains("<dt>PPFD (µmol/m²/s)</dt><dd>—</dd>"))
     }
 
+    @Test(arguments: [(381.0...1000.0, false), (340.0...779.0, false), (380.0...780.0, true)])
+    func visibleValuesAreNullWhenTheSpectrumDoesNotSpan380To780nm(range: ClosedRange<Double>, covers: Bool) throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let samples = CaptureSupport.samples(first: 1000).filter { range.contains($0.wavelength) }
+        let capture = try Capture.save(CaptureSupport.reading(samples: samples), to: directory)
+        let metrics = try #require(try CaptureSupport.json(capture)["metrics"] as? [String: Any])
+        #expect(metrics["covers_380_780_nm"] as? Bool == covers)
+        for key in [
+            "illuminance_lx", "x", "y", "u_prime", "v_prime", "cct_K", "duv", "sp_ratio", "s_cone_edi_lx",
+            "m_cone_edi_lx", "l_cone_edi_lx", "rhodopic_edi_lx", "melanopic_edi_lx", "melanopic_der",
+            "dominant_nm",
+        ] {
+            if covers {
+                #expect(metrics[key] as? Double != nil, "\(key)")
+            } else {
+                #expect(metrics[key] is NSNull, "\(key)")
+            }
+        }
+        #expect((metrics["irradiance_W_m-2"] as? Double ?? 0) > 0)
+        #expect((metrics["peak_nm"] as? Double ?? 0) > 0)
+        let html = try CaptureSupport.read("report.html", in: capture)
+        #expect(html.contains("Needs a spectrum from 380 to 780 nm") == !covers)
+        for withheld in [
+            "<dt>Illuminance (lx)</dt><dd>—</dd>", "<dt>CCT (K)</dt><dd>—</dd>", "<dt>x, y</dt><dd>—</dd>",
+            "<dt>u&prime;, v&prime;</dt><dd>—</dd>", "Dominant —", "Dominant needs a spectrum from 380 to 780 nm",
+            "<dt>Melanopic EDI (lx)</dt><dd>—</dd>", "DER —", "<dd>S —</dd><dd>M —</dd><dd>L —</dd>",
+            "<dt>Rhodopic EDI (lx)</dt><dd>—</dd>", "S/P ratio —",
+        ] {
+            #expect(html.contains(withheld) == !covers, "\(withheld)")
+        }
+    }
+
     @Test func textOutsideTheColorVectorGraphicFollowsThePageColor() throws {
         let directory = try CaptureSupport.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -416,8 +449,9 @@ struct CaptureTests {
         let directory = try CaptureSupport.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let html = try CaptureSupport.read("report.html", in: try Capture.save(reading, to: directory))
-        let note = "This reading is \(significant(metrics.illuminance)) lx: treat the levels as informative."
-        #expect(html.contains(note) == !(200...700).contains(metrics.illuminance), "\(metrics.illuminance) lx")
+        let illuminance = try #require(metrics.illuminance)
+        let note = "This reading is \(significant(illuminance)) lx: treat the levels as informative."
+        #expect(html.contains(note) == !(200...700).contains(illuminance), "\(illuminance) lx")
     }
 
     @Test func reportedValuesRoundHalfAwayFromZero() {

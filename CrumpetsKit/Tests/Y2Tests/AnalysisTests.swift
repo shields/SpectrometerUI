@@ -72,10 +72,12 @@ struct AnalysisTests {
         }
         #expect(metrics.minNm == 340)
         #expect(metrics.maxNm == 1000)
+        #expect(metrics.coversVisible)
         for value in [
-            metrics.illuminance, metrics.sConeEdi, metrics.mConeEdi, metrics.lConeEdi, metrics.rhodopicEdi,
-            metrics.melanopicEdi, metrics.melanopicDer, metrics.spRatio,
+            metrics.illuminance, metrics.x, metrics.y, metrics.u, metrics.v, metrics.sConeEdi, metrics.mConeEdi,
+            metrics.lConeEdi, metrics.rhodopicEdi, metrics.melanopicEdi, metrics.melanopicDer, metrics.spRatio,
         ] {
+            let value = try #require(value)
             #expect(value.isFinite && value > 0)
         }
         let par = try #require(metrics.par)
@@ -143,6 +145,28 @@ struct AnalysisTests {
         }
         #expect(metrics.farRedFlux == nil)
         #expect((metrics.blueFlux ?? 0) > 0)
+    }
+
+    @Test(arguments: [381...1000, 340...779])
+    func visibleValuesAreNilWhenTheSpectrumDoesNotSpan380To780nm(range: ClosedRange<Int>) {
+        let samples = range.map { Sample(wavelength: Double($0), irradiance: 0.1) }
+        let reading = Analyzer.analyze(
+            RawReading(
+                device: "file", capturedAt: .now, exposure: Exposure(milliseconds: 0, mode: .unknown, status: .normal),
+                samples: samples, frame: []))
+        guard case .available(let metrics) = reading.metrics else {
+            Issue.record("metrics unavailable: \(reading.metrics)")
+            return
+        }
+        #expect(!metrics.coversVisible)
+        let visible = [
+            metrics.illuminance, metrics.x, metrics.y, metrics.u, metrics.v, metrics.cct, metrics.duv,
+            metrics.dominantWavelength, metrics.spRatio, metrics.sConeEdi, metrics.mConeEdi, metrics.lConeEdi,
+            metrics.rhodopicEdi, metrics.melanopicEdi, metrics.melanopicDer,
+        ]
+        #expect(visible.allSatisfy { $0 == nil })
+        #expect(metrics.irradiance > 0)
+        #expect(metrics.ppfd != nil)
     }
 
     @Test(arguments: [

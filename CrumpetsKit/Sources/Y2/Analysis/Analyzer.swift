@@ -134,15 +134,19 @@ public enum Analyzer {
     }
 
     private static func metricsResult(_ report: Metrics.Report) -> MetricsResult {
-        MetricsResult(
-            illuminance: report.illuminance, irradiance: report.irradiance, minNm: report.minNm,
-            maxNm: report.maxNm, x: report.x, y: report.y, u: report.u, v: report.v,
-            peakWavelength: report.peakWavelength,
-            cct: report.cct > 0 ? report.cct : nil, duv: report.cct > 0 ? report.duv : nil,
-            dominantWavelength: report.dominantWavelength > 0 ? report.dominantWavelength : nil,
-            spRatio: report.spRatio, sConeEdi: report.sConeEdi, mConeEdi: report.mConeEdi,
-            lConeEdi: report.lConeEdi, rhodopicEdi: report.rhodopicEdi, melanopicEdi: report.melanopicEdi,
-            melanopicDer: report.melanopicDer,
+        let visible = report.visibleAvailable
+        func ifVisible(_ value: Double) -> Double? { visible ? value : nil }
+        return MetricsResult(
+            irradiance: report.irradiance, minNm: report.minNm, maxNm: report.maxNm,
+            peakWavelength: report.peakWavelength, coversVisible: visible,
+            illuminance: ifVisible(report.illuminance), x: ifVisible(report.x), y: ifVisible(report.y),
+            u: ifVisible(report.u), v: ifVisible(report.v),
+            cct: visible && report.cct > 0 ? report.cct : nil, duv: visible && report.cct > 0 ? report.duv : nil,
+            dominantWavelength: visible && report.dominantWavelength > 0 ? report.dominantWavelength : nil,
+            spRatio: ifVisible(report.spRatio), sConeEdi: ifVisible(report.sConeEdi),
+            mConeEdi: ifVisible(report.mConeEdi), lConeEdi: ifVisible(report.lConeEdi),
+            rhodopicEdi: ifVisible(report.rhodopicEdi), melanopicEdi: ifVisible(report.melanopicEdi),
+            melanopicDer: ifVisible(report.melanopicDer),
             par: report.parAvailable ? report.par : nil, ppfd: report.parAvailable ? report.ppfd : nil,
             blueFlux: report.blueAvailable ? report.blueFlux : nil,
             greenFlux: report.greenAvailable ? report.greenFlux : nil,

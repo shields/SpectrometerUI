@@ -848,39 +848,49 @@ struct MetricsBody: View {
 
     private func groups(_ result: MetricsResult) -> [MetricGroup] {
         let nominal = result.duv.map { abs($0) > 0.05 } ?? false
-        func lux(_ value: Double) -> String { significant(value) }
-        let dominant = result.dominantWavelength.map { number($0, 0) + " nm" } ?? "none: the color is a purple"
+        let visible = result.coversVisible
+        let needsVisible = "Needs a spectrum from 380 to 780 nm"
+        func lux(_ value: Double?) -> String { value.map { significant($0) } ?? "—" }
+        func ratio(_ value: Double?) -> String { value.map { significant($0) } ?? "—" }
+        func chromaticity(_ first: Double?, _ second: Double?) -> String {
+            guard let first, let second else { return "—" }
+            return number(first, 4) + ", " + number(second, 4)
+        }
+        let dominant = result.dominantWavelength.map { number($0, 0) + " nm" }
+            ?? (visible ? "none: the color is a purple" : "—")
         return [
             MetricGroup(name: "Light level", tiles: [
-                Metric(name: "Illuminance", value: lux(result.illuminance) + " lx",
-                       caption: "Light on a surface as the eye sees it"),
+                Metric(name: "Illuminance", value: result.illuminance.map { significant($0) + " lx" } ?? "—",
+                       caption: visible ? "Light on a surface as the eye sees it" : needsVisible),
                 Metric(name: "Irradiance", value: significant(result.irradiance) + " W/m²",
                        caption: "Power from \(number(result.minNm, 0)) to \(number(result.maxNm, 0)) nm")
             ]),
             MetricGroup(name: "Color", tiles: [
                 Metric(name: "CCT", value: result.cct.map { number($0, 0) + " K" } ?? "—",
                        second: "Duv " + (result.duv.map { number($0, 4) } ?? "—"),
-                       caption: result.cct == nil ? "Defined from 1000 to 25000 K"
+                       caption: !visible ? needsVisible
+                           : result.cct == nil ? "Defined from 1000 to 25000 K"
                            : nominal ? "Nominal only: too far from the blackbody colors"
                            : "Temperature of the blackbody with the nearest color"),
-                Metric(name: "x, y", value: number(result.x, 4) + ", " + number(result.y, 4),
-                       caption: "CIE 1931 chromaticity"),
-                Metric(name: "u′, v′", value: number(result.u, 4) + ", " + number(result.v, 4),
-                       caption: "CIE 1976 UCS chromaticity"),
+                Metric(name: "x, y", value: chromaticity(result.x, result.y),
+                       caption: visible ? "CIE 1931 chromaticity" : needsVisible),
+                Metric(name: "u′, v′", value: chromaticity(result.u, result.v),
+                       caption: visible ? "CIE 1976 UCS chromaticity" : needsVisible),
                 Metric(name: "Peak wavelength", value: number(result.peakWavelength, 0) + " nm",
                        second: "Dominant " + dominant,
-                       caption: "Where the spectral irradiance is highest")
+                       caption: visible ? "Where the spectral irradiance is highest"
+                           : "Dominant needs a spectrum from 380 to 780 nm")
             ]),
             MetricGroup(name: "Non-visual (CIE S 026)", tiles: [
-                Metric(name: "Melanopic EDI", value: lux(result.melanopicEdi) + " lx",
-                       second: "DER " + significant(result.melanopicDer),
-                       caption: "Daylight-equivalent lux for melanopsin, at the sensor"),
+                Metric(name: "Melanopic EDI", value: result.melanopicEdi.map { significant($0) + " lx" } ?? "—",
+                       second: "DER " + ratio(result.melanopicDer),
+                       caption: visible ? "Daylight-equivalent lux for melanopsin, at the sensor" : needsVisible),
                 Metric(name: "Cone EDIs (lx)",
                        values: [("S", lux(result.sConeEdi)), ("M", lux(result.mConeEdi)), ("L", lux(result.lConeEdi))],
-                       caption: "Daylight-equivalent lux for each cone type, at the sensor"),
-                Metric(name: "Rods", value: lux(result.rhodopicEdi) + " lx",
-                       second: "S/P ratio " + significant(result.spRatio),
-                       caption: "Rhodopic EDI: daylight-equivalent lux for rods, at the sensor")
+                       caption: visible ? "Daylight-equivalent lux for each cone type, at the sensor" : needsVisible),
+                Metric(name: "Rods", value: result.rhodopicEdi.map { significant($0) + " lx" } ?? "—",
+                       second: "S/P ratio " + ratio(result.spRatio),
+                       caption: visible ? "Rhodopic EDI: daylight-equivalent lux for rods, at the sensor" : needsVisible)
             ]),
             MetricGroup(name: "Plants", tiles: [
                 Metric(name: "PPFD", value: result.ppfd.map { significant($0) + " µmol/m²/s" } ?? "—",
@@ -1137,8 +1147,8 @@ func previewResult() -> Tm30Result {
 }
 
 func previewMetrics() -> MetricsResult {
-    MetricsResult(illuminance: 512.3, irradiance: 1.874, minNm: 340, maxNm: 1000, x: 0.3805, y: 0.3768,
-                  u: 0.2253, v: 0.5020, peakWavelength: 451, cct: 4000, duv: 0.0021, dominantWavelength: 582,
+    MetricsResult(irradiance: 1.874, minNm: 340, maxNm: 1000, peakWavelength: 451, coversVisible: true,
+                  illuminance: 512.3, x: 0.3805, y: 0.3768, u: 0.2253, v: 0.5020, cct: 4000, duv: 0.0021, dominantWavelength: 582,
                   spRatio: 1.52, sConeEdi: 223.0, mConeEdi: 468.4, lConeEdi: 540.2, rhodopicEdi: 316.7,
                   melanopicEdi: 301.6, melanopicDer: 0.589, par: 1.523, ppfd: 7.12,
                   blueFlux: 1.9, greenFlux: 2.6, redFlux: 2.62, farRedFlux: 1.1)

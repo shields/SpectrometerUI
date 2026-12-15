@@ -51,31 +51,35 @@ Status evaluate(const Measurement &measurement, const Analysis &analysis, Report
     if (negligible(analysis.lux) || negligible(analysis.sumXYZ))
         return Status::NoSignal;
 
-    const double X = analysis.X, Y = analysis.Y, Z = analysis.Z;
-    const double denominator = X + 15.0 * Y + 3.0 * Z;
-    report.illuminance = analysis.lux;
     report.irradiance = integrate(measurement.spd);
     report.minNm = measurement.spd.front().first;
     report.maxNm = measurement.spd.back().first;
-    report.x = analysis.x;
-    report.y = analysis.y;
-    report.u = 4.0 * X / denominator;
-    report.v = 9.0 * Y / denominator;
-    if (analysis.cct >= minimumCct && analysis.cct <= maximumCct)
-    {
-        report.cct = analysis.cct;
-        report.duv = analysis.duv;
-    }
     report.peakWavelength = analysis.peakWavelength;
-    report.dominantWavelength = isPurple(analysis) ? 0.0 : analysis.dominantWavelength;
-    report.spRatio = analysis.spRatio;
-    report.sConeEdi = analysis.sConeLux;
-    report.mConeEdi = analysis.mConeLux;
-    report.lConeEdi = analysis.lConeLux;
-    report.rhodopicEdi = analysis.rhodopicLux;
-    report.melanopicEdi = analysis.melanopicLux;
-    report.melanopicDer = analysis.mder;
     const auto spans = [&](double from, double to) { return report.minNm <= from && report.maxNm >= to; };
+    report.visibleAvailable = spans(380.0, 780.0);
+    if (report.visibleAvailable)
+    {
+        const double X = analysis.X, Y = analysis.Y, Z = analysis.Z;
+        const double denominator = X + 15.0 * Y + 3.0 * Z;
+        report.illuminance = analysis.lux;
+        report.x = analysis.x;
+        report.y = analysis.y;
+        report.u = 4.0 * X / denominator;
+        report.v = 9.0 * Y / denominator;
+        if (analysis.cct >= minimumCct && analysis.cct <= maximumCct)
+        {
+            report.cct = analysis.cct;
+            report.duv = analysis.duv;
+        }
+        report.dominantWavelength = isPurple(analysis) ? 0.0 : analysis.dominantWavelength;
+        report.spRatio = analysis.spRatio;
+        report.sConeEdi = analysis.sConeLux;
+        report.mConeEdi = analysis.mConeLux;
+        report.lConeEdi = analysis.lConeLux;
+        report.rhodopicEdi = analysis.rhodopicLux;
+        report.melanopicEdi = analysis.melanopicLux;
+        report.melanopicDer = analysis.mder;
+    }
     report.parAvailable = spans(400.0, 700.0);
     report.par = report.parAvailable ? analysis.par : 0.0;
     report.ppfd = report.parAvailable ? analysis.ppfd : 0.0;
