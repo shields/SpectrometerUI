@@ -154,7 +154,7 @@ final class Engine {
     @discardableResult
     private func stopStreaming(_ reason: StopReason) throws -> Bool {
         // A Y2 left streaming by a session that never sent STOP keeps sending spectra. It usually acknowledges STOP with
-        // its next spectrum, labelled STOP, but sometimes stops silently, and it ignores queries while a STOP is pending.
+        // its next spectrum, labeled STOP, but sometimes stops silently, and it ignores queries while a STOP is pending.
         // An idle Y2 ignores STOP. A command that reaches the Y2 while it is sending a spectrum, or a command with a payload,
         // such as GET_DEVICE_ID, that reaches it while it is streaming, can desynchronize its command parser until it is
         // power cycled, so commands go out only on a quiet line or right after a complete frame.

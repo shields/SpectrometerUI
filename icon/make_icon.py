@@ -7,11 +7,11 @@ Usage: python3 -I make_icon.py OUTPUT_DIRECTORY
 
 Writes three SVGs, one for each iPadOS home-screen appearance:
 
-- light.svg: the full-colour icon on its own dark backdrop, with a ground shadow.
+- light.svg: the full-color icon on its own dark backdrop, with a ground shadow.
 - dark.svg: the same crumpet on a transparent background, for the system's
   dark backdrop.
-- tinted.svg: the crumpet in greys on a transparent background. The system
-  colours it with the user's tint, so lightness alone carries the design: a
+- tinted.svg: the crumpet in grays on a transparent background. The system
+  colors it with the user's tint, so lightness alone carries the design: a
   light top, dark holes, and the crust and the side as mid-tones.
 
 The three share one geometry and differ only in their Variant.
@@ -113,7 +113,7 @@ def gap(a: Hole, b: Hole) -> float:
 
 
 def rim_reach(h: Hole) -> float:
-    """Largest normalised radius on the top ellipse that the hole's outline, lip included, reaches."""
+    """Largest normalized radius on the top ellipse that the hole's outline, lip included, reaches."""
     return max(
         math.hypot((x - TOP_CX) / TOP_RX, (y - TOP_CY) / TOP_RY)
         for poly in h.outlines()
@@ -121,7 +121,7 @@ def rim_reach(h: Hole) -> float:
     )
 
 
-# Large and medium holes, placed by hand: centre, plane radius, lip width.
+# Large and medium holes, placed by hand: center, plane radius, lip width.
 PLACED: list[Hole] = [
     Hole(430, 452, 58, 6),
     Hole(640, 366, 50, 6),
@@ -228,7 +228,7 @@ def lumpy(h: Hole, rng: random.Random) -> Hole:
 
 
 def gap_floor(a: Hole, b: Hole) -> float:
-    """A cheap lower bound on gap(a, b): each outline lies within r + lip of its hole's centre."""
+    """A cheap lower bound on gap(a, b): each outline lies within r + lip of its hole's center."""
     return math.hypot(a.cx - b.cx, a.cy - b.cy) - (a.r + a.lip) - (b.r + b.lip)
 
 
@@ -266,7 +266,7 @@ def shape(h: Hole, dy: float = 0.0, extra: str = "") -> str:
 
 @dataclass(frozen=True)
 class Variant:
-    """The colours of one appearance of the icon, and whether it has a backdrop."""
+    """The colors of one appearance of the icon, and whether it has a backdrop."""
 
     name: str
     backdrop: bool
@@ -290,12 +290,12 @@ class Variant:
 SPECTRUM_OFFSETS = (0, 0.15, 0.31, 0.47, 0.54, 0.572, 0.6, 0.65, 0.73, 0.82, 1)
 
 
-def spectrum(*colours: str) -> Stops:
-    return tuple(zip(SPECTRUM_OFFSETS, colours, strict=True))
+def spectrum(*colors: str) -> Stops:
+    return tuple(zip(SPECTRUM_OFFSETS, colors, strict=True))
 
 
-def flat(colour: str) -> Stops:
-    return ((0, colour), (1, colour))
+def flat(color: str) -> Stops:
+    return ((0, color), (1, color))
 
 
 LIGHT = Variant(
@@ -425,7 +425,7 @@ def hole_markup(holes: list[Hole], v: Variant) -> tuple[str, str]:
             small.append(shape(h))
             small_shade.append(shape(h))
     nl = "\n      "
-    draw = f"""  <!-- holes: lit near lip, shaded far wall, deep-colour floor -->
+    draw = f"""  <!-- holes: lit near lip, shaded far wall, deep-color floor -->
     <g fill="#fff" fill-opacity="{v.hole_lip_opacity:g}">
       {nl.join(lips)}
     </g>
@@ -476,7 +476,7 @@ def pores(rng: random.Random) -> str:
 
 def gradient_stops(stops: Stops) -> str:
     return "\n      ".join(
-        f'<stop offset="{offset:g}" stop-color="{colour}"/>' for offset, colour in stops
+        f'<stop offset="{offset:g}" stop-color="{color}"/>' for offset, color in stops
     )
 
 
@@ -574,7 +574,7 @@ def svg(v: Variant, holes: list[Hole]) -> str:
     </g>
   </g>
 
-  <!-- top: its colour, lighting, then the crust feathered in from the rim -->
+  <!-- top: its color, lighting, then the crust feathered in from the rim -->
   <ellipse cx="512" cy="440" rx="372" ry="236" fill="url(#spec)"/>
   <ellipse cx="512" cy="440" rx="372" ry="236" fill="url(#topLight)"/>
   <ellipse cx="512" cy="440" rx="372" ry="236" fill="url(#crust)"/>

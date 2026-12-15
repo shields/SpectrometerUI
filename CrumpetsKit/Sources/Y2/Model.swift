@@ -148,7 +148,7 @@ public struct CriSample: Sendable, Identifiable {
     public var id: Int { number }
 
     public static let names = [
-        "light greyish red", "dark greyish yellow", "strong yellow green", "moderate yellowish green",
+        "light grayish red", "dark grayish yellow", "strong yellow green", "moderate yellowish green",
         "light bluish green", "light blue", "light violet", "light reddish purple", "strong red",
         "strong yellow", "strong green", "strong blue", "light yellowish pink (skin)", "moderate olive green (leaf)",
     ]

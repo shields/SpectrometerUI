@@ -12,12 +12,12 @@ The versions they replaced were ported from upstream SpectrometerUI's `TorchBear
 
 Each step was a separate Claude agent session that shared no context with the others.
 
-1. **Specification.** An agent that read Torch-Bearer-Tools' `protocol.py`, upstream's `TorchBearerWorker.cpp` and the ported Swift wrote the specification below. It describes byte layouts, the decoding masks as mathematical definitions with neutral symbols, each function's behaviour contract, and test vectors. It contains no function bodies; its only Swift is the interface it fixes (the seven signatures, the existing types, helpers and test globals it names, and the error text) and a few expressions that pin down comparisons and conversions.
+1. **Specification.** An agent that read Torch-Bearer-Tools' `protocol.py`, upstream's `TorchBearerWorker.cpp` and the ported Swift wrote the specification below. It describes byte layouts, the decoding masks as mathematical definitions with neutral symbols, each function's behavior contract, and test vectors. It contains no function bodies; its only Swift is the interface it fixes (the seven signatures, the existing types, helpers and test globals it names, and the error text) and a few expressions that pin down comparisons and conversions.
 2. **Audit.** A second agent compared the specification with those sources, found nothing else carried over (no code, internal names, comments or statement order), and recomputed the masks and decoded samples from the specification alone.
 3. **Implementation.** A third agent received only the specification and a copy of the source tree with no git history, in which the seven functions were stubs. It was told not to read the repository, use git or use the network, and its tool log shows it read only the specification and the stubbed files. It implemented the functions and ran the full test suite.
 4. **Comparison.** A fourth agent compared the result with Torch-Bearer-Tools, upstream and the ported Swift. The local names and the decomposition of the masks into 16-bit words are new. Besides what the specification fixes, what remains in common is forced by the protocol: the frame layout, the byte-sum checksum (`Wire.checksum` came out identical to the version it replaced), the exponent mask 0x2290 and the split of the samples into two halves.
 
-The doc comments on `decodeSpectrum`, `response`, `measurement` and `CaptureSupport.frame` were then restored from the ported versions. They are Michael Shields's descriptions of the functions' behaviour, not text from Torch-Bearer-Tools or upstream.
+The doc comments on `decodeSpectrum`, `response`, `measurement` and `CaptureSupport.frame` were then restored from the ported versions. They are Michael Shields's descriptions of the functions' behavior, not text from Torch-Bearer-Tools or upstream.
 
 A code review then found that `CaptureSupport.frame` trapped on frames of 65,536 bytes or more. An agent that read only the specification and the current tree, without git history or the network, fixed it and added tests: the remaining `buildMessage` vectors, `CaptureSupport.frame` against `measurement`, and decoding at a second header whose expected values it computed from the specification. It also applied the review's corrections to the doc comments on `decodeSpectrum` and `CaptureSupport.frame`.
 
@@ -84,7 +84,7 @@ Vectors (type, data -> frame):
 3. Otherwise return a `Spectrum` with:
    - `exposureStatus` = byte 0.
    - `exposureTime` = (the integer at offset 1, converted to `Float`) divided by 1000, computed in single precision. Example: 30000 gives exactly 30.
-   - `samples`: n entries; entry i (0-based) has `wavelength` = `minNm + Double(i)` and `irradiance` = `Double(Float(v_i) / P)`, where v_i is the de-obfuscated 16-bit value (4.3) and P is the normalisation divisor (4.4); the division is done in single precision and then widened.
+   - `samples`: n entries; entry i (0-based) has `wavelength` = `minNm + Double(i)` and `irradiance` = `Double(Float(v_i) / P)`, where v_i is the de-obfuscated 16-bit value (4.3) and P is the normalization divisor (4.4); the division is done in single precision and then widened.
 
 The caller (Engine) treats `nil` as a malformed response ("Unexpected response type or payload length") and a thrown error as a read failure.
 
@@ -97,7 +97,7 @@ Let T be the 32-bit IEEE 754 single-precision bit pattern of the `exposureTime` 
 
 For the reference constants of 4.5 these must evaluate to 0x3B6C and 0x3635. The de-obfuscated value is v_i = wᵢ ⊕ M₁ for the first half, i < ⌊n/2⌋ (integer division, so for n = 661 indices 0..329), and v_i = wᵢ ⊕ M₂ for i ≥ ⌊n/2⌋, where wᵢ is the 16-bit LE word at offset 19 + 2i.
 
-#### 4.4 Normalisation divisor
+#### 4.4 Normalization divisor
 
 Let e = E ⊕ 0x2290 (decimal 8848), taken as an unsigned 16-bit integer. The divisor P is the single-precision value nearest to the exact real number 10ᵉ (round to nearest, ties to even); computing 10ᵉ in double precision and converting to single precision satisfies this; when that value exceeds the single-precision range, P is +infinity (the irradiance is then 0, which is acceptable).
 
@@ -118,7 +118,7 @@ Builds a device-to-host frame (direction byte 0x81) with the given type and payl
 The globals keep these names and values: `measurementExposureBits = Float(30).bitPattern`, `measurementSerial: UInt32 = 0x9d67_2401`, `measurementInfo: UInt64 = 0x1234_abcd_9876`. `measurementKeys()` returns (M₁, M₂) of section 4.3 computed from those globals: (0x3B6C, 0x3635).
 
 #### 5.3 `func measurement(first: Int, count: Int) -> [UInt8]`
-Returns a GET_DATA (0x33) response frame, via `response`, whose payload is the header of 4.5 (exposure 30000 µs, E bytes encode e = 6, the three globals' values: serial LE, info LE as 8 bytes) followed by `count` words: word i = (first + i) ⊕ (M₁ if i < ⌊count/2⌋ else M₂), LE. Precondition: first + i lies in 0...65535 for every i (callers never violate this; the behaviour outside that range is unspecified, and the current helpers trap). Property: `decodeSpectrum` of the payload (frame bytes 6 ..< size-3) with range 340...(340 + count - 1) yields irradiance `Double(Float(first + i) / 1e6)` at index i, exposureTime 30, status 0. Frame size is 9 + 19 + 2·count: 1350 bytes for 661 samples, 1348 for 660, 28 for 0. `count` = 0 must not crash (28-byte frame `CC 81 1C 00 00 33` + header + `EE 0D 0A`).
+Returns a GET_DATA (0x33) response frame, via `response`, whose payload is the header of 4.5 (exposure 30000 µs, E bytes encode e = 6, the three globals' values: serial LE, info LE as 8 bytes) followed by `count` words: word i = (first + i) ⊕ (M₁ if i < ⌊count/2⌋ else M₂), LE. Precondition: first + i lies in 0...65535 for every i (callers never violate this; the behavior outside that range is unspecified, and the current helpers trap). Property: `decodeSpectrum` of the payload (frame bytes 6 ..< size-3) with range 340...(340 + count - 1) yields irradiance `Double(Float(first + i) / 1e6)` at index i, exposureTime 30, status 0. Frame size is 9 + 19 + 2·count: 1350 bytes for 661 samples, 1348 for 660, 28 for 0. `count` = 0 must not crash (28-byte frame `CC 81 1C 00 00 33` + header + `EE 0D 0A`).
 
 Exact outputs:
 - first 0, count 4 (36 bytes): `CC 81 24 00 00 33 00 30 75 00 00 22 96 01 24 67 9D 76 98 CD AB 34 12 00 00 6C 3B 6D 3B 37 36 36 36 1E 0D 0A`

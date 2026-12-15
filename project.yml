@@ -18,7 +18,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     GCC_TREAT_WARNINGS_AS_ERRORS: YES
-    # The Y2 module imports the C++23 colour-science core, so every client needs
+    # The Y2 module imports the C++23 color-science core, so every client needs
     # C++ interoperability and parses the core's headers as C++23.
     SWIFT_OBJC_INTEROP_MODE: objcxx
     CLANG_CXX_LANGUAGE_STANDARD: c++2b

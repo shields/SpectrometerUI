@@ -60,7 +60,7 @@ static UV vonKriesAdapt(UV tcs, UV test, UV ref)
     return {u_a, v_a};
 }
 
-// Convert values to CIE 1964 W*U*V* (legacy CRI colour space)
+// Convert values to CIE 1964 W*U*V* (legacy CRI color space)
 
 struct WUV { double W, U, V; };
 

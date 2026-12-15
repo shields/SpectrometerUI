@@ -11,7 +11,7 @@ namespace Ohno2013 {
 
 using namespace Helpers;
 
-// Ohno (2013) correlated colour temperature and Duv calculation
+// Ohno (2013) correlated color temperature and Duv calculation
 
 constexpr double T_start = 500.0;
 constexpr double T_end = 100000.0;

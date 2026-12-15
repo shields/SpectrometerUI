@@ -1,6 +1,6 @@
 # Y2 module
 
-Swift module for the Torch Bearer Y2 spectrometer: the serial/DriverKit protocol engine, the colour
+Swift module for the Torch Bearer Y2 spectrometer: the serial/DriverKit protocol engine, the color
 analysis bridge to ColorCore, and capture export. The app imports `Y2`; it receives only Swift value
 types.
 

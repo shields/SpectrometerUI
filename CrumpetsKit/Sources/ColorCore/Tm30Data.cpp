@@ -4,7 +4,7 @@
 
 #include "Tm30Data.hpp"
 
-// TM-30 CES (Colour Evaluation Samples) reflectance data
+// TM-30 CES (Color Evaluation Samples) reflectance data
 // 99 samples, 380-780nm at 5nm step (81 values each)
 // Source: CIE 224:2017 dataset, DOI 10.25039/CIE.DS.wi5idbqu, via colour-science
 
