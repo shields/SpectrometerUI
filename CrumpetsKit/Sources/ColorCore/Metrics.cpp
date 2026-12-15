@@ -75,19 +75,24 @@ Status evaluate(const Measurement &measurement, const Analysis &analysis, Report
     report.rhodopicEdi = analysis.rhodopicLux;
     report.melanopicEdi = analysis.melanopicLux;
     report.melanopicDer = analysis.mder;
-    report.par = analysis.par;
-    report.ppfd = analysis.ppfd;
-    report.blueFlux = analysis.blueFlux;
-    report.greenFlux = analysis.greenFlux;
-    report.redFlux = analysis.redFlux;
-    report.farRedAvailable = report.minNm <= 700.0 && report.maxNm >= 800.0;
+    const auto spans = [&](double from, double to) { return report.minNm <= from && report.maxNm >= to; };
+    report.parAvailable = spans(400.0, 700.0);
+    report.par = report.parAvailable ? analysis.par : 0.0;
+    report.ppfd = report.parAvailable ? analysis.ppfd : 0.0;
+    report.blueAvailable = spans(400.0, 500.0);
+    report.blueFlux = report.blueAvailable ? analysis.blueFlux : 0.0;
+    report.greenAvailable = spans(500.0, 600.0);
+    report.greenFlux = report.greenAvailable ? analysis.greenFlux : 0.0;
+    report.redAvailable = spans(600.0, 700.0);
+    report.redFlux = report.redAvailable ? analysis.redFlux : 0.0;
+    report.farRedAvailable = spans(700.0, 800.0);
     report.farRedFlux = report.farRedAvailable ? analysis.farRedFlux : 0.0;
 
     const bool finite = ranges::all_of(
         array{report.irradiance, report.minNm, report.maxNm, report.x, report.y, report.u, report.v, report.cct,
               report.duv, report.peakWavelength, report.dominantWavelength, report.spRatio, report.sConeEdi,
               report.mConeEdi, report.lConeEdi, report.rhodopicEdi, report.melanopicEdi, report.melanopicDer,
-              report.par, report.ppfd, report.blueFlux, report.greenFlux, report.redFlux,
+              analysis.par, analysis.ppfd, analysis.blueFlux, analysis.greenFlux, analysis.redFlux,
               analysis.farRedFlux},
         [](double value) { return isfinite(value); });
     return finite ? Status::Ok : Status::NotFinite;

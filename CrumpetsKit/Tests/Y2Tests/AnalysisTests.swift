@@ -74,13 +74,20 @@ struct AnalysisTests {
         #expect(metrics.maxNm == 1000)
         for value in [
             metrics.illuminance, metrics.sConeEdi, metrics.mConeEdi, metrics.lConeEdi, metrics.rhodopicEdi,
-            metrics.melanopicEdi, metrics.melanopicDer, metrics.spRatio, metrics.par, metrics.ppfd, metrics.blueFlux,
-            metrics.greenFlux, metrics.redFlux, metrics.farRedFlux ?? 0,
+            metrics.melanopicEdi, metrics.melanopicDer, metrics.spRatio,
         ] {
             #expect(value.isFinite && value > 0)
         }
-        #expect(metrics.farRedFlux != nil)
-        #expect(abs(metrics.blueFlux + metrics.greenFlux + metrics.redFlux - metrics.ppfd) <= 1e-12 * metrics.ppfd)
+        let par = try #require(metrics.par)
+        let ppfd = try #require(metrics.ppfd)
+        let blue = try #require(metrics.blueFlux)
+        let green = try #require(metrics.greenFlux)
+        let red = try #require(metrics.redFlux)
+        let farRed = try #require(metrics.farRedFlux)
+        for value in [par, ppfd, blue, green, red, farRed] {
+            #expect(value.isFinite && value > 0)
+        }
+        #expect(abs(blue + green + red - ppfd) <= 1e-12 * ppfd)
         let cct = try #require(metrics.cct)
         #expect(abs(cct - tm30.cct) < 1)
         #expect(metrics.duv != nil)
@@ -135,7 +142,36 @@ struct AnalysisTests {
             return
         }
         #expect(metrics.farRedFlux == nil)
-        #expect(metrics.blueFlux > 0)
+        #expect((metrics.blueFlux ?? 0) > 0)
+    }
+
+    @Test(arguments: [
+        (420...1000, ["green", "red", "far-red"]),
+        (340...650, ["blue", "green"]),
+        (550...780, ["red"]),
+    ])
+    func plantValuesAreNilForTheBandsTheSpectrumDoesNotSpan(range: ClosedRange<Int>, spanned: [String]) {
+        let samples = range.map { Sample(wavelength: Double($0), irradiance: 0.1) }
+        let reading = Analyzer.analyze(
+            RawReading(
+                device: "file", capturedAt: .now, exposure: Exposure(milliseconds: 0, mode: .unknown, status: .normal),
+                samples: samples, frame: []))
+        guard case .available(let metrics) = reading.metrics else {
+            Issue.record("metrics unavailable: \(reading.metrics)")
+            return
+        }
+        #expect(metrics.par == nil)
+        #expect(metrics.ppfd == nil)
+        for (band, flux) in [
+            ("blue", metrics.blueFlux), ("green", metrics.greenFlux), ("red", metrics.redFlux),
+            ("far-red", metrics.farRedFlux),
+        ] {
+            if spanned.contains(band) {
+                #expect((flux ?? 0) > 0, "\(band)")
+            } else {
+                #expect(flux == nil, "\(band)")
+            }
+        }
     }
 
     @Test func zeroSpectrumHasNoSignal() {

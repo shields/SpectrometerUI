@@ -97,8 +97,8 @@ struct CaptureTests {
         #expect(metrics["last_nm"] as? Double == 1000)
         for key in [
             "illuminance_lx", "irradiance_W_m-2", "s_cone_edi_lx", "m_cone_edi_lx", "l_cone_edi_lx", "rhodopic_edi_lx",
-            "melanopic_edi_lx", "ppfd_umol_m-2_s-1", "blue_photon_flux_umol_m-2_s-1", "green_photon_flux_umol_m-2_s-1",
-            "red_photon_flux_umol_m-2_s-1", "far_red_photon_flux_umol_m-2_s-1",
+            "melanopic_edi_lx", "par_W_m-2", "ppfd_umol_m-2_s-1", "blue_photon_flux_umol_m-2_s-1",
+            "green_photon_flux_umol_m-2_s-1", "red_photon_flux_umol_m-2_s-1", "far_red_photon_flux_umol_m-2_s-1",
         ] {
             #expect((metrics[key] as? Double ?? 0) > 0, "\(key)")
         }
@@ -250,6 +250,34 @@ struct CaptureTests {
         for key in ["blue_photon_flux_umol_m-2_s-1", "green_photon_flux_umol_m-2_s-1", "red_photon_flux_umol_m-2_s-1"] {
             #expect((metrics[key] as? Double ?? 0) > 0, "\(key)")
         }
+    }
+
+    @Test(arguments: [
+        (420.0...1000.0, ["PAR", "Blue"]),
+        (340.0...650.0, ["PAR", "Red", "Far-red"]),
+    ])
+    func plantValuesAreNullForTheBandsTheSpectrumDoesNotSpan(range: ClosedRange<Double>, missing: [String]) throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let samples = CaptureSupport.samples(first: 1000).filter { range.contains($0.wavelength) }
+        let capture = try Capture.save(CaptureSupport.reading(samples: samples), to: directory)
+        let metrics = try #require(try CaptureSupport.json(capture)["metrics"] as? [String: Any])
+        let html = try CaptureSupport.read("report.html", in: capture)
+        for (label, keys) in [
+            ("PAR", ["par_W_m-2", "ppfd_umol_m-2_s-1"]), ("Blue", ["blue_photon_flux_umol_m-2_s-1"]),
+            ("Green", ["green_photon_flux_umol_m-2_s-1"]), ("Red", ["red_photon_flux_umol_m-2_s-1"]),
+            ("Far-red", ["far_red_photon_flux_umol_m-2_s-1"]),
+        ] {
+            for key in keys {
+                if missing.contains(label) {
+                    #expect(metrics[key] is NSNull, "\(key)")
+                } else {
+                    #expect((metrics[key] as? Double ?? 0) > 0, "\(key)")
+                }
+            }
+            #expect(html.contains("\(label) —") == missing.contains(label), "\(label)")
+        }
+        #expect(html.contains("<dt>PPFD (µmol/m²/s)</dt><dd>—</dd>"))
     }
 
     @Test func textOutsideTheColorVectorGraphicFollowsThePageColor() throws {

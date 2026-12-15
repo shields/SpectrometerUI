@@ -85,7 +85,8 @@ struct Analysis
 
     // Photon flux density in umol/(m2 s) of the ANSI/ASABE S640 bands: blue 400 to below 500 nm,
     // green 500 to below 600 nm, red 600 to 700 nm and far-red above 700 to 800 nm. ppfd is the sum of the
-    // first three. A measurement that does not span a band gives that band a partial sum.
+    // first three. A measurement that does not span a band gives that band a partial sum, which Metrics::report
+    // withholds.
     double blueFlux = 0.0;
     double greenFlux = 0.0;
     double redFlux = 0.0;

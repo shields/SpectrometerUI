@@ -457,13 +457,15 @@ enum CaptureReport {
         page += group(
             "Plants",
             tile(
-                "PPFD (µmol/m²/s)", main: [significant(metrics.ppfd)], sub: ["PAR " + significant(metrics.par) + " W/m²"],
+                "PPFD (µmol/m²/s)", main: [metrics.ppfd.map { significant($0) } ?? none],
+                sub: ["PAR " + (metrics.par.map { significant($0) + " W/m²" } ?? none)],
                 note: "400–700 nm (ANSI/ASABE S640)"),
             tile(
                 "Photon bands (µmol/m²/s)",
                 main: [
-                    "Blue " + significant(metrics.blueFlux), "Green " + significant(metrics.greenFlux),
-                    "Red " + significant(metrics.redFlux),
+                    "Blue " + (metrics.blueFlux.map { significant($0) } ?? none),
+                    "Green " + (metrics.greenFlux.map { significant($0) } ?? none),
+                    "Red " + (metrics.redFlux.map { significant($0) } ?? none),
                     "Far-red " + (metrics.farRedFlux.map { significant($0) } ?? none),
                 ],
                 note: "400–500, 500–600, 600–700 and 700–800 nm (ANSI/ASABE S640)"))

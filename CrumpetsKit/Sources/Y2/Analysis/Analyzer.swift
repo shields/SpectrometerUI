@@ -143,8 +143,11 @@ public enum Analyzer {
             spRatio: report.spRatio, sConeEdi: report.sConeEdi, mConeEdi: report.mConeEdi,
             lConeEdi: report.lConeEdi, rhodopicEdi: report.rhodopicEdi, melanopicEdi: report.melanopicEdi,
             melanopicDer: report.melanopicDer,
-            par: report.par, ppfd: report.ppfd, blueFlux: report.blueFlux, greenFlux: report.greenFlux,
-            redFlux: report.redFlux, farRedFlux: report.farRedAvailable ? report.farRedFlux : nil)
+            par: report.parAvailable ? report.par : nil, ppfd: report.parAvailable ? report.ppfd : nil,
+            blueFlux: report.blueAvailable ? report.blueFlux : nil,
+            greenFlux: report.greenAvailable ? report.greenFlux : nil,
+            redFlux: report.redAvailable ? report.redFlux : nil,
+            farRedFlux: report.farRedAvailable ? report.farRedFlux : nil)
     }
 
     private static func tm30Name(_ status: Tm30.Status) -> String {

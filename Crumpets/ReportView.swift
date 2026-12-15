@@ -883,13 +883,13 @@ struct MetricsBody: View {
                        caption: "Rhodopic EDI: daylight-equivalent lux for rods, at the sensor")
             ]),
             MetricGroup(name: "Plants", tiles: [
-                Metric(name: "PPFD", value: significant(result.ppfd) + " µmol/m²/s",
-                       second: "PAR " + significant(result.par) + " W/m²",
+                Metric(name: "PPFD", value: result.ppfd.map { significant($0) + " µmol/m²/s" } ?? "—",
+                       second: "PAR " + (result.par.map { significant($0) + " W/m²" } ?? "—"),
                        caption: "400–700 nm (ANSI/ASABE S640)"),
                 Metric(name: "Photon bands (µmol/m²/s)",
-                       values: [("Blue 400–500", significant(result.blueFlux)),
-                                ("Green 500–600", significant(result.greenFlux)),
-                                ("Red 600–700", significant(result.redFlux)),
+                       values: [("Blue 400–500", result.blueFlux.map { significant($0) } ?? "—"),
+                                ("Green 500–600", result.greenFlux.map { significant($0) } ?? "—"),
+                                ("Red 600–700", result.redFlux.map { significant($0) } ?? "—"),
                                 ("Far-red 700–800", result.farRedFlux.map { significant($0) } ?? "—")],
                        caption: "Band edges in nm (ANSI/ASABE S640)")
             ])

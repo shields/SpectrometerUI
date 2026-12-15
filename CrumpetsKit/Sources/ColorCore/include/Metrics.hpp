@@ -46,12 +46,17 @@ struct Report
     double rhodopicEdi = 0.0;
     double melanopicEdi = 0.0;
     double melanopicDer = 0.0;
+    // A band's values are 0 and its flag false when measurement.spd does not span the band: 400 to 700 nm for par
+    // and ppfd, 400 to 500, 500 to 600, 600 to 700 and 700 to 800 nm for the blue, green, red and far-red fluxes.
     double par = 0.0;
     double ppfd = 0.0;
+    bool parAvailable = false;
     double blueFlux = 0.0;
+    bool blueAvailable = false;
     double greenFlux = 0.0;
+    bool greenAvailable = false;
     double redFlux = 0.0;
-    // farRedFlux is 0 and farRedAvailable false when measurement.spd does not span 700 to 800 nm.
+    bool redAvailable = false;
     double farRedFlux = 0.0;
     bool farRedAvailable = false;
 };

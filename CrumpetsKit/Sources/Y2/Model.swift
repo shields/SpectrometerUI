@@ -234,22 +234,22 @@ public enum Tm30Outcome: Sendable {
 }
 
 /// Illuminance and the α-opic EDIs (CIE S 026) are in lux, irradiance (over minNm to maxNm) and par in W/m2, and ppfd
-/// and the photon fluxes of the ANSI/ASABE S640 bands in umol/(m2 s). farRedFlux is nil when the measurement does
-/// not span 700 to 800 nm. cct, duv and dominantWavelength are nil when the CCT is outside 1000 to 25000 K or
+/// and the photon fluxes of the ANSI/ASABE S640 bands in umol/(m2 s). A band's values are nil when the measurement
+/// does not span the band: 400 to 700 nm for par and ppfd, 400 to 500, 500 to 600, 600 to 700 and 700 to 800 nm for
+/// the blue, green, red and far-red fluxes. cct, duv and dominantWavelength are nil when the CCT is outside 1000 to 25000 K or
 /// the color is a purple, respectively.
 public struct MetricsResult: Sendable {
     public let illuminance, irradiance, minNm, maxNm, x, y, u, v, peakWavelength: Double
     public let cct, duv, dominantWavelength: Double?
-    public let spRatio, sConeEdi, mConeEdi, lConeEdi, rhodopicEdi, melanopicEdi, melanopicDer, par, ppfd: Double
-    public let blueFlux, greenFlux, redFlux: Double
-    public let farRedFlux: Double?
+    public let spRatio, sConeEdi, mConeEdi, lConeEdi, rhodopicEdi, melanopicEdi, melanopicDer: Double
+    public let par, ppfd, blueFlux, greenFlux, redFlux, farRedFlux: Double?
 
     public init(
         illuminance: Double, irradiance: Double, minNm: Double, maxNm: Double, x: Double, y: Double,
         u: Double, v: Double, peakWavelength: Double, cct: Double?, duv: Double?, dominantWavelength: Double?,
         spRatio: Double, sConeEdi: Double, mConeEdi: Double, lConeEdi: Double, rhodopicEdi: Double,
-        melanopicEdi: Double, melanopicDer: Double, par: Double, ppfd: Double, blueFlux: Double, greenFlux: Double,
-        redFlux: Double, farRedFlux: Double?
+        melanopicEdi: Double, melanopicDer: Double, par: Double?, ppfd: Double?, blueFlux: Double?,
+        greenFlux: Double?, redFlux: Double?, farRedFlux: Double?
     ) {
         self.illuminance = illuminance
         self.irradiance = irradiance

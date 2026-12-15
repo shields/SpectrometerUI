@@ -149,11 +149,11 @@ public enum Capture {
             light["rhodopic_edi_lx"] = .number(metrics.rhodopicEdi)
             light["melanopic_edi_lx"] = .number(metrics.melanopicEdi)
             light["melanopic_der"] = .number(metrics.melanopicDer)
-            light["par_W_m-2"] = .number(metrics.par)
-            light["ppfd_umol_m-2_s-1"] = .number(metrics.ppfd)
-            light["blue_photon_flux_umol_m-2_s-1"] = .number(metrics.blueFlux)
-            light["green_photon_flux_umol_m-2_s-1"] = .number(metrics.greenFlux)
-            light["red_photon_flux_umol_m-2_s-1"] = .number(metrics.redFlux)
+            light["par_W_m-2"] = metrics.par.map { .number($0) } ?? .null
+            light["ppfd_umol_m-2_s-1"] = metrics.ppfd.map { .number($0) } ?? .null
+            light["blue_photon_flux_umol_m-2_s-1"] = metrics.blueFlux.map { .number($0) } ?? .null
+            light["green_photon_flux_umol_m-2_s-1"] = metrics.greenFlux.map { .number($0) } ?? .null
+            light["red_photon_flux_umol_m-2_s-1"] = metrics.redFlux.map { .number($0) } ?? .null
             light["far_red_photon_flux_umol_m-2_s-1"] = metrics.farRedFlux.map { .number($0) } ?? .null
         }
         metadata["metrics"] = .object(light)
