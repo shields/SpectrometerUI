@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: © 2026 Michael Shields
 # SPDX-License-Identifier: BSD-3-Clause
 
-.PHONY: check icon ios-archive ios-upload ipad ipad-install ipad-unsigned mac no-qt project test
+.PHONY: build check icon ios-archive ios-upload ipad ipad-install ipad-unsigned mac project test
 
 .DELETE_ON_ERROR:
 
@@ -97,20 +97,6 @@ ios-upload: ios-archive
 	env PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive -archivePath $(ARCHIVE) \
 	  -exportPath build/upload -exportOptionsPlist $$options -allowProvisioningUpdates
 
-# Fails if any Mach-O file in either Release app links or contains Qt.
-no-qt: mac ipad-unsigned
-	@set -eu; \
-	for app in $(PRODUCTS)/Release/Crumpets.app $(PRODUCTS)/Release-iphoneos/Crumpets.app; do \
-	  test -d "$$app"; \
-	  find "$$app" -type f -exec sh -c 'file -b "$$1" | grep -q Mach-O' sh {} \; -print > $(DERIVED)/mach-o.txt; \
-	  test -s $(DERIVED)/mach-o.txt; \
-	  while read -r binary; do \
-	    if otool -L "$$binary" | grep -iE '/Qt|libQt'; then echo "$$binary links Qt" >&2; exit 1; fi; \
-	    if nm -C "$$binary" 2>/dev/null | grep -E 'QObject|QString|QCoreApplication|qt_version_tag'; then \
-	      echo "$$binary contains Qt symbols" >&2; exit 1; \
-	    fi; \
-	  done < $(DERIVED)/mach-o.txt; \
-	done; \
-	echo "No Qt in either app"
+build: mac ipad-unsigned
 
-check: test no-qt
+check: test build

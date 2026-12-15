@@ -7,7 +7,6 @@
   - `Y2`: the Y2 protocol engine, the serial and DriverKit transports, the session, the analysis bridge to `ColorCore` and the capture export, in Swift. `Sources/Y2/API.md` describes its threading. `Sources/CY2IOKit` is a C target for the IOKit calls, since the iOS SDK's IOKit has no Swift module. Its one Objective-C file, `DriverSetting.m`, asks iPadOS whether the driver is turned on, in Objective-C because the query can throw an Objective-C exception, which Swift cannot catch.
 - `Wire.checksum`, `Wire.buildMessage` and `Wire.decodeSpectrum` in `CrumpetsKit/Sources/Y2/Protocol/Wire.swift`, `response`, `measurementKeys` and `measurement` in `CrumpetsKit/Tests/Y2Tests/ProtocolSupport.swift`, and `CaptureSupport.frame` in `CrumpetsKit/Tests/Y2Tests/CaptureSupport.swift` are a clean-room implementation, recorded in `docs/y2-wire-clean-room.md`, because the code they replaced followed Torch-Bearer-Tools, which is licensed under GPL-3.0. When changing them, work from that record and the device's behaviour, never from Torch-Bearer-Tools, upstream's `TorchBearerWorker.cpp` or commits before the one that added the record.
 - XcodeGen generates `Crumpets.xcodeproj` from `project.yml`. Both are committed; after changing `project.yml`, run `make project` and commit the result.
-- The app uses no Qt. `make no-qt` checks the built apps.
 
 ## Build
 - `make mac` builds the macOS app, signed to run locally.
@@ -27,4 +26,4 @@
 - All tests use Swift Testing and run with `make test`, which runs `swift test` in `CrumpetsKit`.
 - `ColorCoreTests` call the C++ core through Swift's C++ interoperability. Each colour-science comparison runs `uv run --no-project --with colour-science --with scipy python3`, so `uv` must be on `PATH`; a test fails if it cannot run.
 - `Y2Tests` drive the protocol engine against a fake Y2 on a pseudo-terminal, and check the analysis and the capture files. Every Y2 suite is nested in the serialized `SerializedTests` suite, because the protocol tests' timing assumes no other test runs beside them.
-- After changing Swift or C++ code, also run `make no-qt`, which builds the macOS app and the unsigned iPad app.
+- After changing Swift or C++ code, also run `make build`, which builds the macOS app and the unsigned iPad app.

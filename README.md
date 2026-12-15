@@ -34,7 +34,7 @@ make test
 
 `ColorCoreTests` compare TM-30, CRI and the light metrics against the Python `colour-science` package, which each test fetches by running `uv run --no-project --with colour-science --with scipy python3`, so `uv` must be on `PATH` and able to reach PyPI. `Y2Tests` drive the Y2 protocol engine through a pseudo-terminal that plays a fake Y2, and check the analysis and the exported capture.
 
-`make no-qt` builds the macOS app and the unsigned iPad app and checks that neither links Qt.
+`make check` runs the tests and then `make build`, which builds the macOS app and the unsigned iPad app.
 
 ## Supported Devices
 - Currently the only supported spectrometer is the Torchbearer device identified as "Y21B7W10034CCPD".
