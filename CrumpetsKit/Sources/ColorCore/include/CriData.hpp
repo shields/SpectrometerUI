@@ -8,7 +8,7 @@
 namespace CriData {
 
 constexpr int TCS_N = (780 - 380) / 5 + 1;
-constexpr int TCS_COUNT = 15;
+constexpr int TCS_COUNT = 14;
 
 extern const array<array<double, TCS_N>, TCS_COUNT> TCS;
 

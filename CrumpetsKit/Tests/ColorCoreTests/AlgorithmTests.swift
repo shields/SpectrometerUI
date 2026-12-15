@@ -113,7 +113,7 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         Cri.compute(&analysis, visData(spd))
 
         compareNear(analysis.Ra, expected.ra, 0.5)
-        try #require(analysis.R.size() == 15)
+        try #require(analysis.R.size() == 14)
         for (i, reference) in expected.r.enumerated() {
             compareNear(analysis.R[i], reference, 0.1)
         }
@@ -246,6 +246,21 @@ struct Temperature: Sendable, CustomTestStringConvertible {
         #expect(report.status == row.status)
         #expect(Tm30.reason(report.status, reading) != nil)
         compareExact(report.details.rf, 0.0)
+    }
+
+    @Test(arguments: [1155.0, 1500.0])
+    func tm30ReportCoversLowCct(kelvin: Double) throws {
+        let reading = measurement(
+            nativeSpectrum(blackBodySpectrum(kelvin)),
+            exposure: exposureInfo(frame: false, mode: "", status: "NORMAL"))
+        let report = Tm30.report(reading)
+        try #require(report.status == .Ok)
+        compareNear(report.cct, kelvin, 0.5)
+        compareNear(report.details.rf, 100.0, 0.05)
+        compareNear(report.ra, 100.0, 0.05)
+        for i in 0..<Int(Tm30.CRI_SAMPLE_COUNT) {
+            compareNear(report.criR[i], 100.0, 0.05)
+        }
     }
 
     @Test func criSampleColors() {
@@ -386,7 +401,7 @@ struct Tm30StatusCase: Sendable, CustomTestStringConvertible {
             name: "40000 K", spectrum: { nativeSpectrum(blackBodySpectrum(40000.0)) },
             exposure: "NORMAL", frame: false, status: .CctOutOfRange),
         Tm30StatusCase(
-            name: "1500 K", spectrum: { nativeSpectrum(blackBodySpectrum(1500.0)) },
+            name: "1100 K", spectrum: { nativeSpectrum(blackBodySpectrum(1100.0)) },
             exposure: "NORMAL", frame: false, status: .CctOutOfRange),
         Tm30StatusCase(
             name: "unknown exposure", spectrum: { nativeSpectrum(try sampleSpectrum(.led1)) },

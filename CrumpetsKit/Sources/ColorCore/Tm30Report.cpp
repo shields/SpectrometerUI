@@ -13,9 +13,9 @@ namespace Tm30 {
 
 namespace {
 
-// Below 1667 K the Robertson CCT that CRI uses has no isotherms, so Ra and R1 to R14 would use the
-// wrong reference, and below about 1140 K some TM-30 hue bins hold no color samples.
-constexpr double minimumCct = 1667.0;
+// Below about 1140 K the reference illuminant leaves some TM-30 hue bins without color samples.
+// Above 25000 K the CIE daylight series that gives the reference is undefined.
+constexpr double minimumCct = 1150.0;
 constexpr double maximumCct = 25000.0;
 
 bool finite(double value)
@@ -32,6 +32,8 @@ bool allFinite(const ranges::range auto &values)
 {
     return ranges::all_of(values, [](const auto &value) { return finite(value); });
 }
+
+static_assert(CriData::TCS_COUNT == CRI_SAMPLE_COUNT);
 
 Status evaluate(const Measurement &measurement, Report &report)
 {
@@ -81,7 +83,7 @@ Status evaluate(const Measurement &measurement, Report &report)
 
     Analysis cri;
     Cri::compute(cri, visible);
-    if (cri.R.size() != 15)
+    if (ssize(cri.R) != CRI_SAMPLE_COUNT)
         return Status::NotFinite;
     report.ra = cri.Ra;
     report.r9 = cri.R[8];
@@ -125,7 +127,7 @@ const char *reason(Status status, const Measurement &measurement)
         case Status::ExposureUnknown:
             return Metrics::reason(Metrics::Status::ExposureUnknown, measurement);
         case Status::CctOutOfRange:
-            return "The TM-30 report covers sources with a CCT from 1667 K to 25000 K.";
+            return "The TM-30 report covers sources with a CCT from 1150 K to 25000 K.";
         case Status::NotFinite:
             return "TM-30 could not be calculated for this spectrum.";
     }
