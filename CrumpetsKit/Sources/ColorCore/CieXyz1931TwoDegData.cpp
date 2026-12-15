@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Błażej Szczygieł <mumei6102@gmail.com>
-// SPDX-License-Identifier: BSD-3-Clause
+// SPDX-FileCopyrightText: © CIE
+// SPDX-License-Identifier: BSD-3-Clause AND CC-BY-SA-4.0
 
 #include "CieXyz1931TwoDegData.hpp"
 

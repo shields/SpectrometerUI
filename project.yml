@@ -61,11 +61,12 @@ targets:
       - target: Y2Driver
         embed: true
     postBuildScripts:
-      - name: Add the license to Settings
-        script: '"$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_0" settings "$SCRIPT_OUTPUT_FILE_0"'
+      - name: Add the license and notices to Settings
+        script: '"$SCRIPT_INPUT_FILE_0" settings "$SCRIPT_OUTPUT_FILE_0" "$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_2"'
         inputFiles:
-          - $(SRCROOT)/LICENSE
           - $(SRCROOT)/tools/license-resources.sh
+          - $(SRCROOT)/LICENSE
+          - $(SRCROOT)/NOTICE
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Settings.bundle/Acknowledgements.plist
     settings:
@@ -90,11 +91,12 @@ targets:
       - package: CrumpetsKit
         product: Y2
     postBuildScripts:
-      - name: Add the license to the About window
-        script: '"$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_0" html "$SCRIPT_OUTPUT_FILE_0"'
+      - name: Add the license and notices to the About window
+        script: '"$SCRIPT_INPUT_FILE_0" html "$SCRIPT_OUTPUT_FILE_0" "$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_2"'
         inputFiles:
-          - $(SRCROOT)/LICENSE
           - $(SRCROOT)/tools/license-resources.sh
+          - $(SRCROOT)/LICENSE
+          - $(SRCROOT)/NOTICE
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Credits.html
     settings:

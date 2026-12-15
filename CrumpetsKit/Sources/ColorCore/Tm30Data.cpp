@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Błażej Szczygieł <mumei6102@gmail.com>
-// SPDX-License-Identifier: BSD-3-Clause
+// SPDX-FileCopyrightText: © CIE
+// SPDX-License-Identifier: BSD-3-Clause AND CC-BY-SA-4.0
 
 #include "Tm30Data.hpp"
 
 // TM-30 CES (Colour Evaluation Samples) reflectance data
 // 99 samples, 380-780nm at 5nm step (81 values each)
-// Source: colour-science library (IES TM-30-18 / CIE 2017)
+// Source: CIE 224:2017 dataset, DOI 10.25039/CIE.DS.wi5idbqu, via colour-science
 
 namespace Tm30Data {
 

@@ -1,0 +1,39 @@
+Third-party notices
+
+Crumpets contains data from the following datasets of the International Commission on Illumination (CIE), © CIE, licensed under the Creative Commons Attribution-ShareAlike 4.0 International License (https://creativecommons.org/licenses/by-sa/4.0/). The data are provided as is, without warranties; see the license for its disclaimer. Crumpets stores the data as C++ tables, interpolates the daylight components to a 1 nm step and rounds some values. Those tables are shared under the same license.
+
+CIE 2019, Colour-matching functions of CIE 1931 standard colorimetric observer, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.xvudnb9b
+
+CIE 2019, CIE 1964 colour-matching functions, 10 degree observer, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.sqksu2n5
+
+CIE 2019, CIE spectral luminous efficiency for photopic vision, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.dktna2s3
+
+CIE 2019, CIE spectral luminous efficiency for scotopic vision, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.gr6w4b5g
+
+CIE 1995, Spectral radiance factors of 14 test samples for the CIE colour rendering index calculation, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.wuiuu9cz
+
+CIE 2024, Spectral radiance factors of test-colour sample #15 of the Japanese skin complexion, 5nm wavelength steps, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.7chm7z5h
+
+CIE 2017, Spectral radiance factors of 99 test samples for the CIE colour fidelity index calculation, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.wi5idbqu
+
+CIE 2018, Components of the relative spectral distribution of daylight used in the calculation of relative spectral power distributions of CIE daylight illuminants of different correlated colour temperatures, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.w7zunnny
+
+CIE 2018, CIE alpha-opic action spectra, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.vqqhzp5a
+
+The Crumpets source also includes an unmodified copy of the following CIE dataset, under the same license, in CrumpetsKit/Tests/ColorCoreTests/Resources/CIE_illum_LEDs_1nm.csv, which the tests read:
+
+CIE 2018, Relative spectral power distributions of illuminants representing typical LED lamps, 1nm spacing, International Commission on Illumination (CIE), Vienna, Austria, DOI: 10.25039/CIE.DS.dhcw57sd
+
+Some of the data tables were generated with colour-science (https://www.colour-science.org), which is licensed under the following terms:
+
+Copyright 2013 Colour Developers
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE

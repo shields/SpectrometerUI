@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Błażej Szczygieł <mumei6102@gmail.com>
-// SPDX-License-Identifier: BSD-3-Clause
+// SPDX-FileCopyrightText: © CIE
+// SPDX-License-Identifier: BSD-3-Clause AND CC-BY-SA-4.0
 
 #include "MelanopicActionData.hpp"
 
 namespace MelanopicAction {
 
 // https://files.cie.co.at/CIE%20S%20026%20alpha-opic%20Toolbox.xlsx
+// The values are the melanopic column of https://cie.co.at/datatable/cie-alpha-opic-action-spectra
 
 const Data data {{
     {380.0, 9.18165E-04},

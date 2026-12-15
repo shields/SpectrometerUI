@@ -220,7 +220,7 @@
 				3E02CB49AAC1B03C21C06ADF /* CopyFiles */,
 				DC0B5AF5AAC6590F24CB94FA /* Frameworks */,
 				FBA47947E77A5CB76C35EADE /* Embed System Extensions */,
-				3BE62BA1EF87165BDFCB99A6 /* Add the license to Settings */,
+				579120E524EAF0A5D3274BCB /* Add the license and notices to Settings */,
 			);
 			buildRules = (
 			);
@@ -242,7 +242,7 @@
 				E52352725912F93DEE5AF475 /* Sources */,
 				18D87AC1F5A182B4DF3D5436 /* Resources */,
 				ACCF6C07F112D77B360DEAE5 /* Frameworks */,
-				E8261B565F70D0C6278785A1 /* Add the license to the About window */,
+				B4E8C076EF55D56D1AA1C50E /* Add the license and notices to the About window */,
 			);
 			buildRules = (
 			);
@@ -322,7 +322,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		3BE62BA1EF87165BDFCB99A6 /* Add the license to Settings */ = {
+		579120E524EAF0A5D3274BCB /* Add the license and notices to Settings */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -330,10 +330,11 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/LICENSE",
 				"$(SRCROOT)/tools/license-resources.sh",
+				"$(SRCROOT)/LICENSE",
+				"$(SRCROOT)/NOTICE",
 			);
-			name = "Add the license to Settings";
+			name = "Add the license and notices to Settings";
 			outputFileListPaths = (
 			);
 			outputPaths = (
@@ -341,9 +342,9 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_INPUT_FILE_0\" settings \"$SCRIPT_OUTPUT_FILE_0\"";
+			shellScript = "\"$SCRIPT_INPUT_FILE_0\" settings \"$SCRIPT_OUTPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_INPUT_FILE_2\"";
 		};
-		E8261B565F70D0C6278785A1 /* Add the license to the About window */ = {
+		B4E8C076EF55D56D1AA1C50E /* Add the license and notices to the About window */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -351,10 +352,11 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/LICENSE",
 				"$(SRCROOT)/tools/license-resources.sh",
+				"$(SRCROOT)/LICENSE",
+				"$(SRCROOT)/NOTICE",
 			);
-			name = "Add the license to the About window";
+			name = "Add the license and notices to the About window";
 			outputFileListPaths = (
 			);
 			outputPaths = (
@@ -362,7 +364,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_INPUT_FILE_0\" html \"$SCRIPT_OUTPUT_FILE_0\"";
+			shellScript = "\"$SCRIPT_INPUT_FILE_0\" html \"$SCRIPT_OUTPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_INPUT_FILE_2\"";
 		};
 /* End PBXShellScriptBuildPhase section */
 
