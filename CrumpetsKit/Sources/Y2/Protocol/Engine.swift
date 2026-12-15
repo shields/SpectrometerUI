@@ -411,6 +411,12 @@ final class Engine {
             guard data.count == 4 else { throw malformed }
             exposureMilliseconds = Double(Wire.uint32LE(data, 0)) / 1e3
         case MessageType.getData:
+            guard data.count > Wire.spectrumInfoSize, (data.count - Wire.spectrumInfoSize).isMultiple(of: 2) else {
+                throw malformed
+            }
+            // A spectrum is a reading only while streaming: Session delivers none before .connected or while paused,
+            // and before the GET_RANGE reply there is no range to decode one with.
+            guard working else { break }
             guard let spectrum = try Wire.decodeSpectrum(data, minNm: minNm, maxNm: maxNm) else { throw malformed }
             exposureMilliseconds = Double(spectrum.exposureTime)
             deliver(spectrum, frame: frame)

@@ -15,6 +15,11 @@ struct FakeBehavior: Sendable {
     var damagedFrames = 0
     var falseHeader = false
     var shortSpectrum = false
+    /// The sample count of a GET_DATA frame sent ahead of the GET_DEVICE_ID reply, before the session knows the range.
+    var strayDataBeforeID: Int?
+    /// The sample count of a GET_DATA frame sent ahead of every GET_EXPOSURE_MODE reply. The session asks for the
+    /// mode once it knows the range, before `.connected` and in a paused session's keep-alive queries.
+    var strayDataBeforeMode: Int?
 }
 
 /// A Y2 on a pseudo-terminal that streams spectra at the serial line's pace and rejects commands that
@@ -164,10 +169,18 @@ final class FakeY2: @unchecked Sendable {
             }
             var payload: [UInt8] = []
             switch type {
-            case 8: payload = Array(deviceID.utf8)
+            case 8:
+                payload = Array(deviceID.utf8)
+                if let count = behavior.strayDataBeforeID {
+                    rawSend(measurement(first: 0, count: count))
+                }
             case 15: payload = rangePayload
             case 13: payload = exposurePayload
-            case 11: payload = [exposureMode]
+            case 11:
+                payload = [exposureMode]
+                if let count = behavior.strayDataBeforeMode {
+                    rawSend(measurement(first: 0, count: count))
+                }
             case 10:
                 if command.count != 10 {
                     failures.record("SET_EXPOSURE_MODE has size \(command.count)")

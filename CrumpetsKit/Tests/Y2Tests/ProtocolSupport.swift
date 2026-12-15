@@ -204,6 +204,8 @@ final class PortReader: @unchecked Sendable {
 final class SessionProbe: Sendable {
     struct State {
         var connected = false
+        /// How many readings arrived before `.connected`; nil until it arrives.
+        var readingsBeforeConnected: Int?
         var readings: [Reading] = []
         var finished = false
         var error: String?
@@ -218,7 +220,9 @@ final class SessionProbe: Sendable {
             for await event in session.events {
                 state.withLock {
                     switch event {
-                    case .connected: $0.connected = true
+                    case .connected:
+                        $0.connected = true
+                        $0.readingsBeforeConnected = $0.readings.count
                     case .reading(let reading): $0.readings.append(reading)
                     case .finished(let error):
                         $0.finished = true
@@ -231,6 +235,7 @@ final class SessionProbe: Sendable {
 
     var snapshot: State { state.withLock { $0 } }
     var connected: Bool { snapshot.connected }
+    var readingsBeforeConnected: Int? { snapshot.readingsBeforeConnected }
     var readings: [Reading] { snapshot.readings }
     var finished: Bool { snapshot.finished }
     var error: String? { snapshot.error }

@@ -43,6 +43,27 @@ extension SerializedTests {
             #expect(fake.failures.all == [])
         }
 
+        @Test(arguments: [661, 1])
+        func pausedSessionIgnoresStraySpectra(samples: Int) async throws {
+            let port = try FakePort()
+            let fake = FakeY2(port: port, behavior: FakeBehavior(strayDataBeforeMode: samples))
+            defer { fake.shutdown() }
+            let session = startSession(path: port.path, paused: true)
+            defer { session.stop() }
+            let probe = SessionProbe(session)
+            #expect(await waitUntil(.seconds(12)) { probe.connected || probe.finished })
+            // Long enough for the idle keep-alive query to go out and be answered.
+            try await Task.sleep(for: .milliseconds(2200))
+            #expect(probe.readings.isEmpty)
+            #expect(!probe.finished)
+
+            session.stop()
+            #expect(await session.waitUntilFinished(timeout: .seconds(12)))
+            #expect(await waitUntil(.seconds(5)) { probe.finished })
+            #expect(probe.error == nil)
+            #expect(fake.failures.all == [])
+        }
+
         @Test func stopAllStopsLiveSessionsAndEndsTheirStreams() async throws {
             let port = try FakePort()
             let fake = FakeY2(port: port, behavior: FakeBehavior())

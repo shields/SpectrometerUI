@@ -23,6 +23,12 @@ struct ReplayRow: Sendable, CustomTestStringConvertible {
         ReplayRow(name: "damaged", behavior: FakeBehavior(damagedFrames: 2)),
         ReplayRow(name: "silent-stop", behavior: FakeBehavior(silentStop: true)),
         ReplayRow(name: "native-silent-stop", behavior: FakeBehavior(silentStop: true)),
+        ReplayRow(name: "stray-data-before-id", behavior: FakeBehavior(strayDataBeforeID: 661)),
+        ReplayRow(name: "stray-sample-before-id", behavior: FakeBehavior(strayDataBeforeID: 1)),
+        ReplayRow(name: "stray-data-before-mode", behavior: FakeBehavior(strayDataBeforeMode: 661)),
+        ReplayRow(name: "stray-sample-before-mode", behavior: FakeBehavior(strayDataBeforeMode: 1)),
+        ReplayRow(
+            name: "malformed-stray-before-id", error: "payload length", behavior: FakeBehavior(strayDataBeforeID: 0)),
         ReplayRow(name: "streaming", behavior: FakeBehavior(streamingAtOpen: true)),
         ReplayRow(name: "native-streaming", behavior: FakeBehavior(streamingAtOpen: true)),
         ReplayRow(
@@ -57,6 +63,7 @@ struct Replay {
         if row.error.isEmpty {
             let reading = try #require(probe.readings.first { $0.samples.first?.irradiance == first })
             #expect(probe.connected)
+            #expect(probe.readingsBeforeConnected == 0)
             #expect(reading.device == deviceID)
             #expect(reading.exposure.milliseconds == 30)
             #expect(reading.exposure.mode == .automatic)
@@ -69,6 +76,7 @@ struct Replay {
                 #expect(sample.wavelength == Double(340 + index))
                 #expect(sample.irradiance == Double(Float(1000 + index) / 1e6))
             }
+            #expect(probe.readings.allSatisfy { $0.samples.count == 661 })
             #expect(reading.tm30.isAvailable, "\(reading.tm30)")
             #expect(reading.metrics.isAvailable, "\(reading.metrics)")
 
