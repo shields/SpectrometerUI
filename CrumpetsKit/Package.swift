@@ -17,7 +17,11 @@ let package = Package(
         ),
         .target(
             name: "CY2IOKit",
-            linkerSettings: [.linkedFramework("IOKit")]
+            linkerSettings: [
+                .linkedFramework("IOKit"),
+                .linkedFramework("Foundation"),
+                .linkedFramework("SystemExtensions", .when(platforms: [.iOS])),
+            ]
         ),
         .target(
             name: "Y2",

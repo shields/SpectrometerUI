@@ -42,6 +42,7 @@ targets:
         excludes:
           - "**/.claude"
       - path: ipad/Assets.xcassets
+      - path: ipad/Settings.bundle
       - path: ipad/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:

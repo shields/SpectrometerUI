@@ -12,6 +12,7 @@
 		1303AB1C13820D1380294AB2 /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B6B0B111B177EEB8ACB157 /* ReportView.swift */; };
 		19504A6C722EA260AF7BDAB0 /* Instrument.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2FE40379E89086FC90A2A79 /* Instrument.swift */; };
 		2711C6CD87B9A97395A88E79 /* CrumpetsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0667540F69CFC27E85AB10A1 /* CrumpetsApp.swift */; };
+		48E8DEF3EDBA1FD891BDE9B6 /* Settings.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 67D7ECB7AFF6E0871A8A7411 /* Settings.bundle */; };
 		513ACC1AD2DD6D193CA995BF /* Y2Driver.iig in Sources */ = {isa = PBXBuildFile; fileRef = F1B644E0FB2AC3B3897E35D6 /* Y2Driver.iig */; };
 		53AEF189C2A7199077B3D46E /* Y2Driver.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0D156A13C9D765EA90ECC9B5 /* Y2Driver.cpp */; };
 		807F8334C63A98C9AB33DAD9 /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B6B0B111B177EEB8ACB157 /* ReportView.swift */; };
@@ -57,6 +58,7 @@
 		1033FCE4A33F78A109FF482D /* Y2Client.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Y2Client.cpp; sourceTree = "<group>"; };
 		33E5A98E961FFE7641C698F2 /* Y2Client.iig */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.iig; path = Y2Client.iig; sourceTree = "<group>"; };
 		5356F5F14CBF93FC9E4131DE /* CrumpetsKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CrumpetsKit; path = CrumpetsKit; sourceTree = SOURCE_ROOT; };
+		67D7ECB7AFF6E0871A8A7411 /* Settings.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = Settings.bundle; sourceTree = "<group>"; };
 		86758C8257C04EE671CEFE82 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A0B6B0B111B177EEB8ACB157 /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
 		A2FE40379E89086FC90A2A79 /* Instrument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument.swift; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				4CD0A78B26092A159070FA24 /* driver */,
 				86758C8257C04EE671CEFE82 /* Assets.xcassets */,
 				FFB9F9EF50B3C53C559259B5 /* PrivacyInfo.xcprivacy */,
+				67D7ECB7AFF6E0871A8A7411 /* Settings.bundle */,
 				B668EF0DB317960150C95DD1 /* Transfer.hpp */,
 			);
 			path = ipad;
@@ -292,6 +295,7 @@
 			files = (
 				FB8BE367D5E25AFB540FBCF1 /* Assets.xcassets in Resources */,
 				971B641B130DC77C1D0D9C4D /* PrivacyInfo.xcprivacy in Resources */,
+				48E8DEF3EDBA1FD891BDE9B6 /* Settings.bundle in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

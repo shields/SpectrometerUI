@@ -664,10 +664,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
                 } description: {
                     #if os(iOS)
                     if instrument.ports.isEmpty {
-                        Text("""
-                            Connect the Y2. If it is connected, turn on its driver in Settings → Apps → Crumpets. \
-                            The driver needs an iPad with an M1 or later chip.
-                            """)
+                        Text(instrument.noDeviceAdvice)
                     }
                     #endif
                 }
@@ -698,6 +695,13 @@ enum ReportTab: String, CaseIterable, Identifiable {
         }
         .onDisappear { instrument.stop() }
         #if os(iOS)
+        // A task of its own, so that looking for the Y2 never waits for the system's answer.
+        .task {
+            while !Task.isCancelled {
+                await instrument.refreshDriverSetting()
+                do { try await Task.sleep(for: .seconds(1)) } catch { break }
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:

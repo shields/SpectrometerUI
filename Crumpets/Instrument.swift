@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import SwiftUI
 import Y2
 
@@ -30,6 +31,9 @@ extension Color {
     }
     var reading: Reading?
     var error: String?
+    var driverSetting = DriverSetting.unknown(failure: nil)
+
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Crumpets", category: "driver")
 
     var canResume: Bool { paused || failedPorts != nil }
 
@@ -49,9 +53,24 @@ extension Color {
             if ports.isEmpty { return "Looking for the Y2" }
             if port.isEmpty { return "Choose the Y2's serial port" }
             #else
-            if ports.isEmpty { return "Connect the Y2" }
+            if ports.isEmpty { return driverSetting == .off ? "Turn on the Y2 driver" : "Connect the Y2" }
             #endif
             return "Waiting for the Y2"
+        }
+    }
+
+    /// What to do while no Y2 is found on iPad, as far as the driver's setting in Settings is known.
+    var noDeviceAdvice: String {
+        switch driverSetting {
+        case .off:
+            "Turn on the Y2 driver in Settings → Apps → Crumpets. If the Y2 is connected, unplug it and plug it in again."
+        case .on:
+            "Connect the Y2. If it is connected, unplug it and plug it in again."
+        case .unknown:
+            """
+            Connect the Y2. If it is connected, turn on its driver in Settings → Apps → Crumpets, then unplug the Y2 \
+            and plug it in again. The driver needs an iPad with an M1 or later chip.
+            """
         }
     }
 
@@ -64,12 +83,28 @@ extension Color {
         candidates = Discovery.candidates()
         let found = candidates.map(\.id)
         if found != ports { ports = found }
+        // Nothing asks the system while a Y2 is found, so its last answer is out of date once the Y2 is gone.
+        if !ports.isEmpty, driverSetting != .unknown(failure: nil) { driverSetting = .unknown(failure: nil) }
         if let chosenPort {
             port = ports.contains(chosenPort) ? chosenPort : ""
         } else if port.isEmpty || !ports.contains(port) {
             port = ports.count == 1 ? ports[0] : ""
         }
     }
+
+    #if os(iOS)
+    /// Asks the system whether the driver is turned on, while no Y2 is found and the answer can say why. The answer
+    /// is dropped if a Y2 is found before it arrives.
+    func refreshDriverSetting() async {
+        guard ports.isEmpty, inForeground, Discovery.unsupportedReason == nil else { return }
+        let setting = await Task.detached { Discovery.driverSetting() }.value
+        guard ports.isEmpty, setting != driverSetting else { return }
+        if case .unknown(let failure?) = setting {
+            Self.log.error("Could not read the driver setting: \(failure, privacy: .public)")
+        }
+        driverSetting = setting
+    }
+    #endif
 
     func choose(_ selection: String) {
         chosenPort = selection.isEmpty ? nil : selection

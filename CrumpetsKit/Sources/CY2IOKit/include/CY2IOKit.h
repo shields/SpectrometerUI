@@ -34,6 +34,18 @@ int32_t y2io_write(uint32_t connection, const uint8_t *bytes, size_t length);
 /// Copies a description of the status into `buffer` as a NUL-terminated string.
 void y2io_describe(int32_t status, char *buffer, size_t capacity);
 
+/// Whether the driver is turned on in Settings, as y2io_driver_setting reports it.
+#define Y2IO_DRIVER_SETTING_UNKNOWN 0
+#define Y2IO_DRIVER_SETTING_ON 1
+#define Y2IO_DRIVER_SETTING_OFF 2
+
+/// iPadOS 27 or later: asks the system whether the driver with `driver_bundle_id`, embedded in the app with
+/// `app_bundle_id`, is turned on in Settings. Returns Y2IO_DRIVER_SETTING_UNKNOWN on earlier systems, where Apple
+/// calls the query unreliable, on other platforms, and when the query fails. A failure's description is copied
+/// into `failure`, which is otherwise left empty; an error from the system gets the same description each time it
+/// repeats. The call waits for the system's answer.
+int32_t y2io_driver_setting(const char *app_bundle_id, const char *driver_bundle_id, char *failure, size_t capacity);
+
 /// macOS only: writes the callout paths (/dev/cu.*) of USB serial ports with the given vendor and product
 /// IDs into `buffer`, separated by newlines. Returns the number of bytes needed, excluding the terminator;
 /// the output is truncated when that exceeds `capacity - 1`. Returns 0 on other platforms.

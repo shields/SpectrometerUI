@@ -19,8 +19,19 @@ public struct DeviceCandidate: Sendable, Hashable, Identifiable {
     }
 }
 
+/// Whether the iPad driver is turned on in Settings, as the system reports it.
+public enum DriverSetting: Sendable, Equatable {
+    case on
+    case off
+    /// The system did not say: before iPadOS 27, on macOS, or because the query failed with `failure`.
+    case unknown(failure: String?)
+}
+
 public enum Discovery {
-    static let driverMissingText = "Connect the Y2 and turn on its driver in Settings → Apps → Crumpets."
+    static let driverMissingText = """
+        Connect the Y2 and turn on its driver in Settings → Apps → Crumpets. If both are done, unplug the Y2 and plug \
+        it in again.
+        """
 
     /// Why the app cannot reach a Y2 where it runs, or nil when nothing rules it out. The iPad app reaches the Y2
     /// through its DriverKit driver, which runs neither on a Mac nor on Apple Vision Pro. The app can tell that it
@@ -36,6 +47,28 @@ public enum Discovery {
             }
         #endif
         return nil
+    }
+
+    /// Asks the system whether the app's Y2Driver is turned on in Settings. It waits for the system's answer, so
+    /// call it off the main actor. The answer only explains why no Y2 is found: a driver that is on does not run
+    /// until a Y2 is plugged in, and may need the Y2 replugged after it is turned on.
+    public static func driverSetting() -> DriverSetting {
+        #if os(iOS)
+            let dext = Bundle.main.bundleURL.appending(path: "SystemExtensions/Y2Driver.dext")
+            guard let app = Bundle.main.bundleIdentifier, let driver = Bundle(url: dext)?.bundleIdentifier else {
+                return .unknown(failure: "No bundle identifier for the app or for \(dext.path)")
+            }
+            var failure = [CChar](repeating: 0, count: 1024)
+            switch y2io_driver_setting(app, driver, &failure, failure.count) {
+            case Y2IO_DRIVER_SETTING_ON: return .on
+            case Y2IO_DRIVER_SETTING_OFF: return .off
+            default:
+                let text = string(fromCString: failure)
+                return .unknown(failure: text.isEmpty ? nil : text)
+            }
+        #else
+            return .unknown(failure: nil)
+        #endif
     }
 
     /// Lists the Y2 candidates now present, in a stable order.

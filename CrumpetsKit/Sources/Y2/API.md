@@ -15,11 +15,14 @@ ColorCore. There, `Measurement`, `Analysis`, `Data`, `ExposureMode` and `Exposur
 files if possible); the Swift types are namespaced (`Exposure.Mode`, `Tm30Outcome`, `MetricsOutcome`).
 
 `Sources/CY2IOKit` is a small C target (the iOS SDK's IOKit has no Swift module) that wraps the DriverKit
-user client and, on macOS, the IOKit lookup of USB serial ports by vendor and product ID.
+user client and, on macOS, the IOKit lookup of USB serial ports by vendor and product ID. Its one
+Objective-C file, `DriverSetting.m`, asks iPadOS whether the driver is turned on in Settings: the query
+can throw an Objective-C exception, which Swift cannot catch.
 
 ## Data flow
 
     Discovery.unsupportedReason -> String?  (non-nil for the iPad app on a Mac, or on visionOS 26.1 or later)
+    Discovery.driverSetting() -> DriverSetting  (iPadOS 27 or later; blocks on the system, so call it off the main actor)
     Discovery.candidates() -> DeviceCandidate
     Session.start(candidate) -> Session  (engine thread)
         Transport  --bytes-->  engine  --RawReading-->  Analyzer.analyze  --Reading-->  events

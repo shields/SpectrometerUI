@@ -4,7 +4,7 @@
 - Crumpets is a native SwiftUI app for macOS and iPad. The app's Swift code is in `Crumpets/`, shared by both platforms. The iPad app embeds a USBDriverKit extension, `Y2Driver` (`ipad/driver/`).
 - `CrumpetsKit` is a Swift package with two library targets:
   - `ColorCore`: the color science (TM-30, CRI, CCT, the light metrics and the spectral data tables) in plain C++23.
-  - `Y2`: the Y2 protocol engine, the serial and DriverKit transports, the session, the analysis bridge to `ColorCore` and the capture export, in Swift. `Sources/Y2/API.md` describes its threading. `Sources/CY2IOKit` is a C target for the IOKit calls, since the iOS SDK's IOKit has no Swift module.
+  - `Y2`: the Y2 protocol engine, the serial and DriverKit transports, the session, the analysis bridge to `ColorCore` and the capture export, in Swift. `Sources/Y2/API.md` describes its threading. `Sources/CY2IOKit` is a C target for the IOKit calls, since the iOS SDK's IOKit has no Swift module. Its one Objective-C file, `DriverSetting.m`, asks iPadOS whether the driver is turned on, in Objective-C because the query can throw an Objective-C exception, which Swift cannot catch.
 - XcodeGen generates `Crumpets.xcodeproj` from `project.yml`. Both are committed; after changing `project.yml`, run `make project` and commit the result.
 - The app uses no Qt. `make no-qt` checks the built apps.
 
