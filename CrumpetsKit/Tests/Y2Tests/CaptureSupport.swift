@@ -10,24 +10,24 @@ enum CaptureSupport {
     static let device = "Y21B7W10034CCPD"
     static let capturedAt = Date(timeIntervalSince1970: 1_767_323_045.678)
 
-    /// A synthetic 0x33 data frame of 661 samples from 340 nm, each reading
-    /// `first + index` micro-units of irradiance, scrambled with the keys derived from a 30 ms exposure,
-    /// serial number 0x9d672401 and info word 0x1234abcd9876.
+    /// A synthetic 0x33 data frame of `count` samples from 340 nm, each reading `first + index` micro-units of
+    /// irradiance, scrambled with the keys derived from a 30 ms exposure, serial number 0x9d672401 and info word
+    /// 0x1234abcd9876.
     static func frame(first: Int, count: Int = 661) -> [UInt8] {
-        let keyA: UInt16 = 0x3B6C
-        let keyB: UInt16 = 0x3635
-        var payload: [UInt8] = [0x00, 0x30, 0x75, 0x00, 0x00, 0x22, 0x96, 0x01, 0x24, 0x67, 0x9D]
-        payload += [0x76, 0x98, 0xCD, 0xAB, 0x34, 0x12, 0x00, 0x00]
+        var payload: [UInt8] = [
+            0x00, 0x30, 0x75, 0x00, 0x00, 0x22, 0x96, 0x01, 0x24, 0x67, 0x9D,
+            0x76, 0x98, 0xCD, 0xAB, 0x34, 0x12, 0x00, 0x00,
+        ]
         for index in 0..<count {
-            let word = UInt16(first + index) ^ (index < count / 2 ? keyA : keyB)
+            let word = UInt16(first + index) ^ (index < count / 2 ? 0x3B6C : 0x3635)
             payload += [UInt8(word & 0xFF), UInt8(word >> 8)]
         }
-        let length = payload.count + 9
-        var frame: [UInt8] = [0xCC, 0x81, UInt8(length & 0xFF), UInt8((length >> 8) & 0xFF), UInt8(length >> 16), 0x33]
-        frame += payload
-        frame.append(frame.reduce(0) { $0 &+ $1 })
-        frame += [0x0D, 0x0A]
-        return frame
+        let length = 9 + payload.count
+        var bytes: [UInt8] = [
+            0xCC, 0x81, UInt8(length & 0xFF), UInt8((length >> 8) & 0xFF), UInt8((length >> 16) & 0xFF), 0x33,
+        ] + payload
+        bytes.append(bytes.reduce(0) { $0 &+ $1 })
+        return bytes + [0x0D, 0x0A]
     }
 
     static func irradiance(_ value: Int) -> Double {

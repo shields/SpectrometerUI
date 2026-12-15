@@ -18,11 +18,13 @@ enum SerializedTests {}
 
 /// A device-to-host frame: CC 81, a 3-byte little-endian length, the command, the payload, a checksum and CRLF.
 func response(_ command: UInt8, _ payload: [UInt8]) -> [UInt8] {
-    let size = payload.count + 9
-    var packet: [UInt8] = [0xCC, 0x81, UInt8(size & 0xFF), UInt8((size >> 8) & 0xFF), UInt8((size >> 16) & 0xFF), command]
-    packet += payload
-    packet.append(Wire.checksum(packet))
-    return packet + [0x0D, 0x0A]
+    var frame: [UInt8] = [0xCC, 0x81]
+    let length = 9 + payload.count
+    frame += [UInt8(length & 0xFF), UInt8((length >> 8) & 0xFF), UInt8((length >> 16) & 0xFF), command]
+    frame += payload
+    frame.append(Wire.checksum(frame))
+    frame += [0x0D, 0x0A]
+    return frame
 }
 
 let measurementExposureBits = Float(30).bitPattern
@@ -30,27 +32,32 @@ let measurementSerial: UInt32 = 0x9d67_2401
 let measurementInfo: UInt64 = 0x1234_abcd_9876
 
 func measurementKeys() -> (a: UInt16, b: UInt16) {
-    let common = measurementExposureBits.byteSwapped ^ UInt32(truncatingIfNeeded: measurementInfo >> 16)
-    let a = UInt16(
-        truncatingIfNeeded: UInt64(common ^ ((measurementExposureBits ^ measurementSerial) >> 16) ^ measurementSerial)
-            ^ measurementInfo)
-    let b = UInt16(truncatingIfNeeded: (common >> 16) ^ measurementExposureBits ^ measurementSerial)
-    return (a, b)
+    let timeHigh = UInt16(truncatingIfNeeded: measurementExposureBits >> 16)
+    let timeLow = UInt16(truncatingIfNeeded: measurementExposureBits)
+    let serialHigh = UInt16(truncatingIfNeeded: measurementSerial >> 16)
+    let serialLow = UInt16(truncatingIfNeeded: measurementSerial)
+    let info0 = UInt16(truncatingIfNeeded: measurementInfo)
+    let info1 = UInt16(truncatingIfNeeded: measurementInfo >> 16)
+    let info2 = UInt16(truncatingIfNeeded: measurementInfo >> 32)
+    return (
+        a: (timeHigh ^ timeHigh.byteSwapped) ^ (serialHigh ^ serialLow) ^ (info0 ^ info1),
+        b: (timeLow ^ timeLow.byteSwapped) ^ serialLow ^ info2
+    )
 }
 
 /// A GET_DATA frame for a 30 ms exposure whose sample i decodes to (first + i) / 1e6.
 func measurement(first: Int, count: Int) -> [UInt8] {
     let keys = measurementKeys()
-    var payload: [UInt8] = [0]
-    payload += Wire.littleEndian(30000)
-    payload += [UInt8(truncatingIfNeeded: (8848 ^ 6) >> 8), UInt8(truncatingIfNeeded: 8848 ^ 6)]
+    var payload: [UInt8] = [0x00]
+    payload += Wire.littleEndian(30_000)
+    payload += [0x22, 0x96]
     payload += Wire.littleEndian(measurementSerial)
     payload += (0..<8).map { UInt8(truncatingIfNeeded: measurementInfo >> (8 * UInt64($0))) }
-    for i in 0..<count {
-        let value = UInt16(first + i) ^ (i < count / 2 ? keys.a : keys.b)
-        payload += [UInt8(value & 0xFF), UInt8(value >> 8)]
+    for index in 0..<count {
+        let word = UInt16(first + index) ^ (index < count / 2 ? keys.a : keys.b)
+        payload += [UInt8(word & 0xFF), UInt8(word >> 8)]
     }
-    return response(0x33, payload)
+    return response(MessageType.getData, payload)
 }
 
 let rangePayload: [UInt8] = [0x54, 0x01, 0xE8, 0x03]

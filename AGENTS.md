@@ -5,6 +5,7 @@
 - `CrumpetsKit` is a Swift package with two library targets:
   - `ColorCore`: the color science (TM-30, CRI, CCT, the light metrics and the spectral data tables) in plain C++23.
   - `Y2`: the Y2 protocol engine, the serial and DriverKit transports, the session, the analysis bridge to `ColorCore` and the capture export, in Swift. `Sources/Y2/API.md` describes its threading. `Sources/CY2IOKit` is a C target for the IOKit calls, since the iOS SDK's IOKit has no Swift module. Its one Objective-C file, `DriverSetting.m`, asks iPadOS whether the driver is turned on, in Objective-C because the query can throw an Objective-C exception, which Swift cannot catch.
+- `Wire.checksum`, `Wire.buildMessage` and `Wire.decodeSpectrum` in `CrumpetsKit/Sources/Y2/Protocol/Wire.swift`, `response`, `measurementKeys` and `measurement` in `CrumpetsKit/Tests/Y2Tests/ProtocolSupport.swift`, and `CaptureSupport.frame` in `CrumpetsKit/Tests/Y2Tests/CaptureSupport.swift` are a clean-room implementation, recorded in `docs/y2-wire-clean-room.md`, because the code they replaced followed Torch-Bearer-Tools, which is licensed under GPL-3.0. When changing them, work from that record and the device's behaviour, never from Torch-Bearer-Tools, upstream's `TorchBearerWorker.cpp` or commits before the one that added the record.
 - XcodeGen generates `Crumpets.xcodeproj` from `project.yml`. Both are committed; after changing `project.yml`, run `make project` and commit the result.
 - The app uses no Qt. `make no-qt` checks the built apps.
 
