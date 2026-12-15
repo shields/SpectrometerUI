@@ -77,7 +77,8 @@ ios-archive:
 	xcodebuild archive -project Crumpets.xcodeproj -scheme CrumpetsiPad -configuration Release \
 	  -destination generic/platform=iOS -archivePath $(ARCHIVE) -derivedDataPath $(DERIVED) \
 	  MARKETING_VERSION="$$version" CURRENT_PROJECT_VERSION=1 -allowProvisioningUpdates; \
-	test -x $(ARCHIVE)/Products/Applications/Crumpets.app/SystemExtensions/Y2Driver.dext/Y2Driver; \
+	dext=$$(echo $(ARCHIVE)/Products/Applications/Crumpets.app/SystemExtensions/*.dext); \
+	test -x "$$dext/$$(basename "$$dext" .dext)"; \
 	codesign --verify --deep --strict $(ARCHIVE)/Products/Applications/Crumpets.app
 
 # Uploads a fresh archive to App Store Connect through Xcode's signed-in account.

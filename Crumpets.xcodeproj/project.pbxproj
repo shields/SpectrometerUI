@@ -444,7 +444,7 @@
 					USBDriverKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets.driver;
-				PRODUCT_NAME = Y2Driver;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SDKROOT = driverkit;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -600,7 +600,7 @@
 					USBDriverKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = dev.msrl.crumpets.driver;
-				PRODUCT_NAME = Y2Driver;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SDKROOT = driverkit;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";

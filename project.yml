@@ -97,7 +97,9 @@ targets:
         SDKROOT: driverkit
         DRIVERKIT_DEPLOYMENT_TARGET: "22.0"
         ARCHS: arm64
-        PRODUCT_NAME: Y2Driver
+        # App Store Connect rejects a driver extension whose bundle is not named
+        # after its bundle identifier.
+        PRODUCT_NAME: $(PRODUCT_BUNDLE_IDENTIFIER)
         PRODUCT_BUNDLE_IDENTIFIER: dev.msrl.crumpets.driver
         INFOPLIST_FILE: ipad/driver/Info.plist
         OTHER_LDFLAGS: [-framework, DriverKit, -framework, USBDriverKit]
