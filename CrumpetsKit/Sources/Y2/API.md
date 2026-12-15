@@ -19,6 +19,7 @@ user client and, on macOS, the IOKit lookup of USB serial ports by vendor and pr
 
 ## Data flow
 
+    Discovery.unsupportedReason -> String?  (non-nil for the iPad app on a Mac, or on visionOS 26.1 or later)
     Discovery.candidates() -> DeviceCandidate
     Session.start(candidate) -> Session  (engine thread)
         Transport  --bytes-->  engine  --RawReading-->  Analyzer.analyze  --Reading-->  events

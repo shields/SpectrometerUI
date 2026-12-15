@@ -5,7 +5,7 @@ name: Crumpets
 options:
   bundleIdPrefix: dev.msrl
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
     macOS: "15.0"
   createIntermediateGroups: true
   groupSortPosition: top
@@ -57,6 +57,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ipad/App.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
   CrumpetsMac:
     type: application
     platform: macOS
@@ -95,7 +97,9 @@ targets:
     settings:
       base:
         SDKROOT: driverkit
-        DRIVERKIT_DEPLOYMENT_TARGET: "22.0"
+        # DriverKit 25.0 is the version in iPadOS 26.0, the app's deployment target. There is no DriverKit 26:
+        # clang reads 26.x as 27.x, which iPadOS 26 cannot load.
+        DRIVERKIT_DEPLOYMENT_TARGET: "25.0"
         ARCHS: arm64
         # App Store Connect rejects a driver extension whose bundle is not named
         # after its bundle identifier.

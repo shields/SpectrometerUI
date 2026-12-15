@@ -1,6 +1,6 @@
 # Crumpets on iPad
 
-The iPad app is the Mac app’s SwiftUI interface, with the same live TM-30 report and light metrics, capture controls and measurement engine, for an M-series iPad. It talks to the Y2 through an embedded USBDriverKit extension, `Y2Driver`, which moves bytes between the app and the Y2's CH340 USB-serial bridge. The app queries the instrument ID, wavelength range and exposure before starting a measurement.
+The iPad app is the Mac app’s SwiftUI interface, with the same live TM-30 report and light metrics, capture controls and measurement engine, for an M-series iPad running iPadOS 26 or later. It talks to the Y2 through an embedded USBDriverKit extension, `Y2Driver`, which moves bytes between the app and the Y2's CH340 USB-serial bridge. The app queries the instrument ID, wavelength range and exposure before starting a measurement.
 
 ## Build on a Mac
 
@@ -37,6 +37,8 @@ make ios-upload
 ```
 
 This archives the iPad app and uploads it through the App Store Connect account signed in to Xcode. `make ios-archive` archives without uploading. The marketing version is `0.YYYYMMDD.N`, which `tools/gitcalver.sh` derives from the commit, and the build number is always 1, so each upload needs its own commit; to upload again without a code change, make an empty commit with `git commit --allow-empty`. If the export reports a signing mismatch, `IDEDistribution.verbose.log` in the export's log folder names the entitlement that differs.
+
+The app requires the `driverkit` device capability, so the App Store installs it only on iPads with an M1 or later chip. iPad apps are also offered on Apple silicon Macs and Apple Vision Pro, where the driver cannot run, unless their availability is turned off. In App Store Connect, under the app's **Pricing and Availability**, turn off **Make this app available** for Apple silicon Macs and **Make this app available on Apple Vision Pro**. If the app runs on a Mac anyway, or on Apple Vision Pro with visionOS 26.1 or later, it says so instead of looking for the Y2. [Mac availability](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-of-iphone-and-ipad-apps-on-macs-with-apple-silicon) · [Apple Vision Pro availability](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-of-iphone-and-ipad-apps-on-apple-vision-pro) · [Required device capabilities](https://developer.apple.com/documentation/bundleresources/information-property-list/uirequireddevicecapabilities)
 
 After App Store Connect processes the build, add it to an internal TestFlight group and install it from TestFlight on an M-series iPad with Developer Mode off. [Internal TestFlight testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers)
 

@@ -41,6 +41,7 @@ extension Color {
         case .live: return "Live"
         case .stopping: return paused ? "Pausing" : "Stopping"
         case .disconnected:
+            if Discovery.unsupportedReason != nil { return "Not supported on this device" }
             if paused { return "Paused" }
             if failedPorts != nil { return "Stopped" }
             if let chosenPort, !ports.contains(chosenPort) { return "Waiting for \(Self.portName(chosenPort))" }
@@ -76,7 +77,7 @@ extension Color {
     }
 
     func connectIfReady() {
-        guard session == nil, inForeground else { return }
+        guard session == nil, inForeground, Discovery.unsupportedReason == nil else { return }
         refreshPorts()
         guard !paused else { return }
         if let failedPorts {

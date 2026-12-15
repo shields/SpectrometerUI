@@ -43,7 +43,7 @@ make test
 - Special thanks to the [Torch-Bearer-Tools](https://github.com/ZoidTechnology/Torch-Bearer-Tools) project for reverse-engineering work on the communication protocol used by the Torchbearer device.
 
 ## Platform Status
-The app runs on macOS and on iPads with an M-series chip. The [iPad guide](ipad/README.md) covers its USB driver, signing and TestFlight.
+The app runs on macOS 15 or later and on iPads with an M-series chip running iPadOS 26 or later. The [iPad guide](ipad/README.md) covers its USB driver, signing and TestFlight.
 
 ## AI Contributions
 The following parts of the program were in large part written by AI and validated by comparing their outputs against the Python colour-science library:

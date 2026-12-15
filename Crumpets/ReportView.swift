@@ -654,13 +654,20 @@ enum ReportTab: String, CaseIterable, Identifiable {
                     }
                 }
                 .transaction { $0.animation = nil }
+            } else if let reason = Discovery.unsupportedReason {
+                ContentUnavailableView("Not supported on this device", systemImage: "exclamationmark.triangle",
+                                       description: Text(reason))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView {
                     Label("Waiting for a spectrum", systemImage: "waveform.path.ecg")
                 } description: {
                     #if os(iOS)
                     if instrument.ports.isEmpty {
-                        Text("Connect the Y2. If it is connected, turn on its driver in Settings → Apps → Crumpets.")
+                        Text("""
+                            Connect the Y2. If it is connected, turn on its driver in Settings → Apps → Crumpets. \
+                            The driver needs an iPad with an M1 or later chip.
+                            """)
                     }
                     #endif
                 }
@@ -745,7 +752,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
             Button("Resume", systemImage: "play.fill") { instrument.resume() }
         } else {
             Button("Pause", systemImage: "pause.fill") { instrument.pause() }
-                .disabled(instrument.state == .stopping)
+                .disabled(instrument.state == .stopping || Discovery.unsupportedReason != nil)
         }
         Button("Save capture…", systemImage: "square.and.arrow.down") {
             exporting = instrument.reading

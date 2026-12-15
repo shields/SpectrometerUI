@@ -22,6 +22,22 @@ public struct DeviceCandidate: Sendable, Hashable, Identifiable {
 public enum Discovery {
     static let driverMissingText = "Connect the Y2 and turn on its driver in Settings → Apps → Crumpets."
 
+    /// Why the app cannot reach a Y2 where it runs, or nil when nothing rules it out. The iPad app reaches the Y2
+    /// through its DriverKit driver, which runs neither on a Mac nor on Apple Vision Pro. The app can tell that it
+    /// runs on Apple Vision Pro only from visionOS 26.1.
+    public static var unsupportedReason: String? {
+        #if os(iOS)
+            let info = ProcessInfo.processInfo
+            if info.isiOSAppOnMac {
+                return "The iPad version of Crumpets can't reach the Y2 on a Mac. Use the Mac version of Crumpets."
+            }
+            if #available(iOS 26.1, *), info.isiOSAppOnVision {
+                return "Crumpets needs an iPad with an M1 or later chip to reach the Y2."
+            }
+        #endif
+        return nil
+    }
+
     /// Lists the Y2 candidates now present, in a stable order.
     public static func candidates() -> [DeviceCandidate] {
         #if os(macOS)
