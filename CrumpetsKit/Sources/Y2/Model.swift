@@ -64,6 +64,14 @@ public struct Exposure: Sendable, Hashable {
         self.mode = mode
         self.status = status
     }
+
+    /// The exposure time in whole milliseconds, such as "30 ms"; "<1 ms" for a positive time that rounds to zero;
+    /// and "—" for a time that is zero, negative or not finite, which marks a bad data frame.
+    public var timeText: String {
+        guard milliseconds > 0, milliseconds.isFinite else { return "—" }
+        let whole = milliseconds.rounded()
+        return whole >= 1 ? "\(Int(whole)) ms" : "<1 ms"
+    }
 }
 
 /// What the protocol engine delivers: one decoded device frame, before any colour analysis.

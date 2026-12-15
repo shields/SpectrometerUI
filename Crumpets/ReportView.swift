@@ -781,7 +781,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
     }
 
     private func header(_ reading: Reading) -> String {
-        "\(reading.device) · \(reading.samples.count) samples · \(reading.exposure.milliseconds.formatted(.number.precision(.fractionLength(0)))) ms · \(reading.exposure.status.text)"
+        "\(reading.device) · \(reading.samples.count) samples · \(reading.exposure.timeText) · \(reading.exposure.status.text)"
     }
 }
 

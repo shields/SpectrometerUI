@@ -157,10 +157,8 @@ enum CaptureReport {
             + "<title>Spectrum, color rendition and light metrics</title><style>" + style
             + "</style></head><body><h1>Spectrum measurement</h1>"
         page += "<p>\(F.htmlEscaped(reading.device))<br>\(F.iso(reading.capturedAt))</p>"
-        if reading.exposure.milliseconds > 0 {
-            page +=
-                "<p>Exposure \(F.general(reading.exposure.milliseconds)) ms &nbsp; \(F.htmlEscaped(exposureModeName(reading.exposure.mode))) &nbsp; \(F.htmlEscaped(exposureStatusName(reading.exposure.status)))</p>"
-        }
+        page +=
+            "<p>Exposure \(F.htmlEscaped(reading.exposure.timeText)) &nbsp; \(F.htmlEscaped(exposureModeName(reading.exposure.mode))) &nbsp; \(F.htmlEscaped(exposureStatusName(reading.exposure.status)))</p>"
 
         page += "<h2>Color rendition</h2>"
         switch reading.tm30 {

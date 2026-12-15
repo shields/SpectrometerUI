@@ -39,12 +39,12 @@ enum CaptureSupport {
     static func reading(
         first: Int = 1000, mode: Exposure.Mode = .automatic, displayMinNm: Double = 340, displayMaxNm: Double = 1000,
         status: Exposure.Status = .normal, samples customSamples: [Sample]? = nil, device: String = device,
-        frame customFrame: [UInt8]? = nil
+        frame customFrame: [UInt8]? = nil, milliseconds: Double = 30
     ) -> Reading {
         Analyzer.analyze(
             RawReading(
                 device: device, capturedAt: capturedAt,
-                exposure: Exposure(milliseconds: 30, mode: mode, status: status),
+                exposure: Exposure(milliseconds: milliseconds, mode: mode, status: status),
                 samples: customSamples ?? samples(first: first), frame: customFrame ?? frame(first: first),
                 displayMinNm: displayMinNm, displayMaxNm: displayMaxNm))
     }

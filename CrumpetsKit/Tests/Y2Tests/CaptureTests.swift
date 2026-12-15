@@ -55,7 +55,7 @@ struct CaptureTests {
 
         let html = try CaptureSupport.read("report.html", in: capture)
         for needle in [
-            "661 samples", "Rf", "Rg", "Color vector graphic", "Local chroma shift", "Local hue shift",
+            "661 samples", "Exposure 30 ms", "Rf", "Rg", "Color vector graphic", "Local chroma shift", "Local hue shift",
             "Local color fidelity", "Rf,CES", "Relative power (equal luminance)", "NORMAL", "R1-R14", "Light metrics",
             "Illuminance (lx)", "Melanopic EDI (lx)", "PPFD",
             native ? "between 340 and 1000 nm" : "between 470 and 630 nm",
@@ -94,6 +94,22 @@ struct CaptureTests {
         #expect((meta["tm30"] as? [String: Any])?["status"] as? String == "no_signal")
         #expect((meta["metrics"] as? [String: Any])?["status"] as? String == "no_signal")
         #expect((meta["tm30"] as? [String: Any])?.count == 1)
+    }
+
+    @Test func reportShowsADashForAnUnreportedExposure() throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let capture = try Capture.save(CaptureSupport.reading(milliseconds: 0), to: directory)
+        let html = try CaptureSupport.read("report.html", in: capture)
+        #expect(html.contains("<p>Exposure — &nbsp;"))
+    }
+
+    @Test func reportEscapesASubMillisecondExposure() throws {
+        let directory = try CaptureSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let capture = try Capture.save(CaptureSupport.reading(milliseconds: 0.4), to: directory)
+        let html = try CaptureSupport.read("report.html", in: capture)
+        #expect(html.contains("<p>Exposure &lt;1 ms &nbsp;"))
     }
 
     @Test func rejectsAReadingWithoutSamples() throws {
