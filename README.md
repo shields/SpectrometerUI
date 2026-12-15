@@ -1,60 +1,97 @@
 Crumpets
 ========
 
-Crumpets is a native SwiftUI app for macOS and iPad that reads the Torch Bearer Y2 spectrometer over USB. It shows a live ANSI/IES TM-30 color rendition report and live light metrics, and saves full-resolution captures with the same report. A C++23 engine computes TM-30, CRI and the other metrics.
+Crumpets is a native SwiftUI app for macOS and iPad that reads the Torch Bearer Y2 spectrometer over USB. With each reading it shows a live ANSI/IES TM-30-24 color rendition report and a set of light metrics, and it saves full-resolution captures with the same report.
 
-This fork carries only the native app. The upstream project's Qt/QML desktop and Android app is not included.
+The Y2 measures spectral irradiance from 340 to 1000 nm in 1 nm steps. A C++23 engine, `ColorCore`, computes the color science from that spectrum. The Swift package `CrumpetsKit` holds it, along with the Y2 protocol engine, the USB-serial and DriverKit transports and the capture export.
 
-## Native macOS app
+Crumpets is a fork of [SpectrometerUI](https://github.com/zaps166/SpectrometerUI) by Błażej Szczygieł. It carries only the native app, not upstream's Qt/QML desktop and Android app.
 
-On a Mac with Xcode 27, run these commands from the checkout. The build signs the app to run locally, so it needs no Apple Developer team.
+## What it shows
+
+The app starts reading as soon as it finds the Y2 and switches the Y2 to automatic exposure. Each reading updates two tabs. A tab shows values only when the Y2 reports a normal exposure; otherwise it states the reason.
+
+**Color Rendition** follows the report layout of ANSI/IES TM-30-24:
+
+- Rf, Rg, CCT and Duv, and Rf,h1 and Rcs,h1 for the red hue bin.
+- The design intent levels of TM-30 Annex E, such as `P2 V- F1`, for Preference, Vividness and Fidelity. The levels assume a space with objects of many hues at about 200–700 lx, and the app says so when a reading is outside that range.
+- The color vector graphic, and local color fidelity, chroma shift and hue shift for the 16 hue-angle bins.
+- Fidelity for each of the 99 color evaluation samples.
+- The test and reference spectra at equal luminance, or the whole measured spectrum.
+- CIE 13.3-1995 (CRI) Ra and the special indices R1–R14.
+
+Color Rendition needs a spectrum that covers 380–780 nm and a CCT from 1150 K to 25000 K.
+
+**Metrics** groups the other quantities, above the measured spectral irradiance:
+
+- **Light level:** illuminance, and irradiance over the measured range.
+- **Color:** CCT with Duv, CIE 1931 x, y and CIE 1976 u′, v′, and peak and dominant wavelength.
+- **Non-visual (CIE S 026):** the α-opic equivalent daylight (D65) illuminances. Melanopic EDI with DER, the S-, M- and L-cone EDIs, and rhodopic EDI with the S/P ratio. WELL v2's equivalent melanopic lux (EML) is about 1.104 times melanopic EDI. These are values at the sensor, not at the eye, so the app shows no health thresholds.
+- **Plants:** PPFD with PAR over 400–700 nm, and photon flux in the blue, green, red and far-red bands of ANSI/ASABE S640 (400–500, 500–600, 600–700 and 700–800 nm).
+
+On the Mac, hover over a chart or the color vector graphic to see exact values; on the iPad, tap it. **Pause** stops acquisition and keeps the last reading on screen, and **Resume** continues. If the Y2 stops with an error, the app waits until you choose **Resume** or the Y2 is connected again.
+
+### Captures
+
+**Save capture…** freezes the displayed reading for export while acquisition continues. In the folder you choose, each capture gets its own folder under `Captures/` with:
+
+- `spectrum.csv`: the full spectrum.
+- `device-frame.bin`: the frame exactly as the Y2 sent it.
+- `measurement.json`: the exposure, the timestamp and the computed values, including the TM-30 values per hue bin and per sample and the design intent levels.
+- `report.html`: a self-contained copy of both tabs.
+
+On the Mac, **Show in Finder** selects the saved folder.
+
+## Use it
+
+**Mac:** macOS 15 or later. Connect the Y2 by USB. If several CH340 serial ports are present, choose the Y2's port from the menu; to find it, compare the list before and after plugging it in.
+
+**iPad:** an iPad with an M-series chip and iPadOS 26 or later. The app reaches the Y2 through its own USBDriverKit driver, which you turn on in Settings → Apps → Crumpets. The [iPad guide](ipad/README.md) covers the driver, signing and TestFlight.
+
+Crumpets has been developed and tested with the Y2 that identifies itself as `Y21B7W10034CCPD`. It refuses a device whose ID does not start with `Y2`.
+
+## Build
+
+You need Xcode 27 or later. Run these from the checkout:
+
+| Command | What it does |
+|---|---|
+| `make mac` | Builds the Mac app, signed to run locally, at `build/DerivedData/Build/Products/Release/Crumpets.app`. |
+| `make ipad-unsigned` | Builds the iPad app and its driver without signing. |
+| `make build` | Runs both of the above. |
+| `make ipad`, `make ipad-install DEVICE=…` | Build with development signing, and install on an iPad. These need a team ID; see the [iPad guide](ipad/README.md). |
+| `make ios-archive`, `make ios-upload` | Archive, and upload to App Store Connect for TestFlight. |
+| `make test` | Runs the tests. |
+| `make check` | Runs the tests, then `make build`. |
+| `make project` | Regenerates `Crumpets.xcodeproj` from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). |
+| `make icon` | Renders the app icons from `icon/make_icon.py`. It needs [uv](https://docs.astral.sh/uv/), `rsvg-convert` and ImageMagick. |
+
+To try the Mac app after `make mac`:
 
 ```sh
-make mac
 open build/DerivedData/Build/Products/Release/Crumpets.app
 ```
 
-Connect the Y2 to the Mac by USB. The app starts reading as soon as it finds the Y2, and switches the Y2 to automatic exposure. If several CH340 serial ports are present, choose the Y2’s port from the menu; to find it, compare the list before and after plugging it in. Each new reading updates two tabs. **Color Rendition** is the full TM-30 report: Rf, Rg, CCT, Duv, the color vector graphic, local fidelity, chroma shift and hue shift for the 16 hue bins, fidelity for each of the 99 color evaluation samples, the test and reference spectra at equal luminance, and CIE 13.3 Ra with the special indices R1–R14. **Metrics** shows illuminance, CCT, Duv, melanopic EDI and DER, total irradiance, peak and dominant wavelength, chromaticity, S/P ratio, PPFD and PAR, above the measured spectral irradiance. Melanopic EDI and DER follow CIE S 026, relative to CIE D65; WELL v2's equivalent melanopic lux (EML) and M/P ratio are about 1.104 times these values, so compare a target only with values computed the same way. Both tabs show values only when the Y2 confirms a normal exposure; Color Rendition also needs a spectrum that covers 380–780 nm and a CCT from 1150 K to 25000 K. Otherwise a tab states the reason instead of showing values. Hover over a chart or the color vector graphic to see exact values. **Pause** stops acquisition and keeps the last reading on screen; **Resume** continues. If the Y2 stops with an error, the app waits until you choose **Resume** or the serial ports change.
-
-Choose **Save capture…** to freeze the displayed reading for export while live acquisition continues. Pick a destination folder. Inside `Captures/`, each measurement has its own folder with the full `spectrum.csv`, original `device-frame.bin`, exposure, timestamp and the main TM-30, CRI and light metric values in `measurement.json`, and `report.html`, a self-contained copy of both tabs. **Show in Finder** selects the saved folder so you can share the whole capture.
-
-## Requirements
-
-- Xcode 27 or later
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen), to regenerate `Crumpets.xcodeproj` after changing `project.yml`
-- [uv](https://docs.astral.sh/uv/), for the tests
-
 ## Tests
 
-The tests use Swift Testing and live in the Swift package `CrumpetsKit`:
+`make test` runs the Swift Testing suites in `CrumpetsKit`:
 
-```sh
-make test
-```
+- `ColorCoreTests` compare TM-30, CRI and the light metrics with the Python [colour-science](https://www.colour-science.org) package. Each comparison runs `uv run --no-project --with colour-science --with scipy python3`, so `uv` must be on `PATH` and able to reach PyPI.
+- `Y2Tests` drive the protocol engine against a fake Y2 on a pseudo-terminal, and check the analysis and the exported capture.
 
-`ColorCoreTests` compare TM-30, CRI and the light metrics against the Python `colour-science` package, which each test fetches by running `uv run --no-project --with colour-science --with scipy python3`, so `uv` must be on `PATH` and able to reach PyPI. `Y2Tests` drive the Y2 protocol engine through a pseudo-terminal that plays a fake Y2, and check the analysis and the exported capture.
+## Layout
 
-`make check` runs the tests and then `make build`, which builds the macOS app and the unsigned iPad app.
-
-## Supported Devices
-- Currently the only supported spectrometer is the Torchbearer device identified as "Y21B7W10034CCPD".
+- `Crumpets/`: the SwiftUI app, shared by macOS and iPad.
+- `CrumpetsKit/Sources/ColorCore/`: the color science in C++23, with the spectral data tables.
+- `CrumpetsKit/Sources/Y2/`: the Y2 protocol engine, the transports, the session, the analysis bridge to `ColorCore` and the capture export. `API.md` there describes its threading.
+- `ipad/`: the iPad app's resources and its USBDriverKit driver, `Y2Driver`.
+- `docs/y2-wire-clean-room.md`: the clean-room record of the Y2 wire format.
+- `project.yml`: the XcodeGen spec for `Crumpets.xcodeproj`, which is committed.
 
 ## Acknowledgements
-- Special thanks to the [Torch-Bearer-Tools](https://github.com/ZoidTechnology/Torch-Bearer-Tools) project for reverse-engineering work on the communication protocol used by the Torchbearer device.
 
-## Platform Status
-The app runs on macOS 15 or later and on iPads with an M-series chip running iPadOS 26 or later. The [iPad guide](ipad/README.md) covers its USB driver, signing and TestFlight.
+Upstream SpectrometerUI's support for the Y2 built on the [Torch-Bearer-Tools](https://github.com/ZoidTechnology/Torch-Bearer-Tools) project's reverse engineering of the Y2's protocol. Crumpets' Y2 wire codec is a clean-room implementation, recorded in [docs/y2-wire-clean-room.md](docs/y2-wire-clean-room.md).
 
 ## License
-Crumpets is licensed under the BSD 3-Clause License; see [LICENSE](LICENSE). It is a fork of [SpectrometerUI](https://github.com/zaps166/SpectrometerUI) by Błażej Szczygieł. Source files with an `SPDX-FileCopyrightText` line name their copyright holders there. `tools/gitcalver.sh` is vendored from gitcalver under the MIT License, as its header states. The spectral tables taken from CIE datasets are © CIE and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [NOTICE](NOTICE) lists the datasets. The apps show the license and the notices in the Mac app's About window and, on the iPad, in Settings → Apps → Crumpets → Acknowledgements.
 
-## AI Contributions
-The following parts of the program were in large part written by AI and validated by comparing their outputs against the Python colour-science library:
-
-- Ohno 2013 (CCT)
-- Duv
-- CRI (partially)
-- TM-30
-- Dominant wavelength
-- Tests
-- Markdown files
+Crumpets is licensed under the BSD 3-Clause License; see [LICENSE](LICENSE). Source files with an `SPDX-FileCopyrightText` line name their copyright holders there. `tools/gitcalver.sh` is vendored from gitcalver under the MIT License, as its header states. The spectral tables taken from CIE datasets are © CIE and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [NOTICE](NOTICE) lists the datasets. The apps show the license and the notices in the Mac app's About window and, on the iPad, in Settings → Apps → Crumpets → Acknowledgements.
