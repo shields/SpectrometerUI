@@ -24,23 +24,32 @@ private let testColor = Color(.sRGB, red: 0.94, green: 0.31, blue: 0.27)
 
 private struct Panel<Trailing: View, Content: View>: View {
     let title: String
+    // Titles to use, longest first, where `title` does not fit beside `trailing`. A title on a line of its own
+    // above `trailing` takes that line's height from the content, which a short panel cannot spare.
+    var shorterTitles: [String] = []
     @ViewBuilder let trailing: Trailing
     @ViewBuilder let content: Content
 
-    private var heading: some View {
-        Text(title).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.subheadline.weight(.semibold))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(title)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    heading.fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 8)
-                    trailing
+                // A row's identity is its position, not its text: a row is rebuilt when its identity changes, and
+                // `trailing` can be the control that changes the title.
+                ForEach(Array(([title] + shorterTitles).enumerated()), id: \.offset) { _, text in
+                    HStack(alignment: .firstTextBaseline) {
+                        heading(text).fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 8)
+                        trailing
+                    }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    heading
+                    heading(title)
                     trailing
                 }
             }
@@ -211,6 +220,14 @@ extension View {
 // accessibilityHidden(true) off a mark that carries a callout: on iPad it stops the annotation from being drawn.
 @MainActor private var calloutFit: AnnotationOverflowResolution { .init(x: .fit(to: .plot), y: .fit(to: .plot)) }
 
+private let calloutGap = 8.0
+
+// A line chart's callout goes beside the rule, toward the middle of the plot, because one centered on the rule
+// covers the points it describes.
+private func calloutSide(_ x: Double, in domain: ClosedRange<Double>) -> AnnotationPosition {
+    x < (domain.lowerBound + domain.upperBound) / 2 ? .topTrailing : .topLeading
+}
+
 private struct HueBars: View {
     let hues: [Hue]
     let value: KeyPath<Hue, Double>
@@ -288,7 +305,7 @@ private struct HueBars: View {
             }
             if showsZeroLine {
                 RuleMark(y: .value("Zero", 0))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .accessibilityHidden(true)
             }
@@ -367,6 +384,7 @@ private struct SpectraChart: View {
     @State private var selected: Int?
 
     private let referenceStroke = StrokeStyle(lineWidth: 1.5, dash: [5, 3])
+    private let domain = 380.0...780.0
 
     // The automatic legend shows each series' color alone, and the dashes tell the lines apart without color.
     private func legendEntry(_ name: String, _ color: Color, _ stroke: StrokeStyle) -> some View {
@@ -396,8 +414,9 @@ private struct SpectraChart: View {
             }
             if let selected, let point = result.spectrum.first(where: { Int($0.wavelength) == selected }) {
                 RuleMark(x: .value("Wavelength", point.wavelength))
-                    .foregroundStyle(.secondary.opacity(0.5))
-                    .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
+                    .foregroundStyle(Color.secondary.opacity(0.5))
+                    .annotation(position: calloutSide(point.wavelength, in: domain), spacing: calloutGap,
+                                overflowResolution: calloutFit) {
                         Callout(title: "\(number(point.wavelength, 0)) nm",
                                 lines: ["Test \(number(point.test, 1))", "Reference \(number(point.reference, 1))"])
                     }
@@ -412,7 +431,7 @@ private struct SpectraChart: View {
             }
         }
         .chartForegroundStyleScale(["Test": testColor, "Reference": Color.primary])
-        .chartXScale(domain: 380...780)
+        .chartXScale(domain: domain)
         .chartXAxisLabel("Wavelength (nm)")
         .chartYAxisLabel("Relative power", position: .leading)
         .chartLegend(position: .top, alignment: .trailing) {
@@ -517,9 +536,9 @@ private struct CriBars: View {
                 AxisValueLabel(collisionResolution: .disabled) {
                     if let sample = value.as(String.self).flatMap(Int.init).map({ result.cri[$0 - 1] }) {
                         VStack(spacing: 0) {
-                            Text(String(sample.number)).foregroundStyle(.secondary)
+                            Text(String(sample.number)).foregroundStyle(Color.secondary)
                             if labeled {
-                                Text(number(sample.r, 0)).fontWeight(.semibold).foregroundStyle(.primary)
+                                Text(number(sample.r, 0)).fontWeight(.semibold).foregroundStyle(Color.primary)
                             }
                         }
                         .font(.caption2.monospacedDigit())
@@ -542,14 +561,16 @@ private struct IrradianceChart: View {
     var body: some View {
         let peak = samples.map(\.irradiance).max() ?? 0
         let digits = peak > 0 ? max(0, 3 - Int(log10(peak).rounded(.down))) : 3
+        let domain = (samples.first?.wavelength ?? 0)...(samples.last?.wavelength ?? 1)
         Chart {
             ForEach(samples, id: \.wavelength) { sample in
                 LineMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
             }
             if let sample = samples.first(where: { $0.wavelength == selected }) {
                 RuleMark(x: .value("Wavelength", sample.wavelength))
-                    .foregroundStyle(.secondary.opacity(0.5))
-                    .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
+                    .foregroundStyle(Color.secondary.opacity(0.5))
+                    .annotation(position: calloutSide(sample.wavelength, in: domain), spacing: calloutGap,
+                                overflowResolution: calloutFit) {
                         Callout(title: "\(number(sample.wavelength, 0)) nm",
                                 lines: ["\(number(sample.irradiance, digits)) W m⁻² nm⁻¹"])
                     }
@@ -558,7 +579,7 @@ private struct IrradianceChart: View {
                     .accessibilityHidden(true)
             }
         }
-        .chartXScale(domain: (samples.first?.wavelength ?? 0)...(samples.last?.wavelength ?? 1))
+        .chartXScale(domain: domain)
         .chartXAxisLabel("Wavelength (nm)")
         .chartYAxisLabel("W m⁻² nm⁻¹")
         .chartSelection($selected) { proxy, x in
@@ -789,7 +810,9 @@ struct ReportBody: View {
     private func spectraPanel(_ result: Tm30Result) -> some View {
         Panel(title: spectrumRange == .tm30 ? "Test and reference, 380–780 nm, equal luminance"
                 : "Measured spectral irradiance, \(number(samples.first?.wavelength ?? 0, 0))–"
-                    + "\(number(samples.last?.wavelength ?? 0, 0)) nm") {
+                    + "\(number(samples.last?.wavelength ?? 0, 0)) nm",
+              shorterTitles: spectrumRange == .tm30 ? ["Test and reference", "Spectra"]
+                : ["Spectral irradiance", "Irradiance"]) {
             Picker("Spectrum range", selection: $spectrumRange) {
                 ForEach(SpectrumRange.allCases) { Text($0.title).tag($0) }
             }
