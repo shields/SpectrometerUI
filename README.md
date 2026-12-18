@@ -65,18 +65,13 @@ You need Xcode 27 or later. Run these from the checkout:
 | `make mac` | Builds the Mac app, signed to run locally, at `build/DerivedData/Build/Products/Release/Crumpets.app`. |
 | `make ipad-unsigned` | Builds the iPad app and its driver without signing. |
 | `make build` | Runs both of the above. |
+| `make run` | Runs `make mac`, then opens the Mac app. If the app is already open, it stops with an error before building, because opening the app again would bring the running copy forward and not start the new build. |
 | `make ipad`, `make ipad-install DEVICE=…` | Build with development signing, and install on an iPad. These need a team ID; see the [iPad guide](ipad/README.md). |
 | `make ios-archive`, `make ios-upload` | Archive, and upload to App Store Connect for TestFlight. |
 | `make test` | Runs the tests. |
 | `make check` | Runs the tests, then `make build`. |
 | `make project` | Regenerates `Crumpets.xcodeproj` from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). |
 | `make icon` | Renders the app icons from `icon/make_icon.py`. It needs [uv](https://docs.astral.sh/uv/), `rsvg-convert` and ImageMagick. |
-
-To try the Mac app after `make mac`:
-
-```sh
-open build/DerivedData/Build/Products/Release/Crumpets.app
-```
 
 ## Tests
 

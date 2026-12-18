@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: © 2026 Michael Shields
 # SPDX-License-Identifier: BSD-3-Clause
 
-.PHONY: build check icon ios-archive ios-upload ipad ipad-install ipad-unsigned mac project test
+.PHONY: build check icon ios-archive ios-upload ipad ipad-install ipad-unsigned mac project run test
 
 .DELETE_ON_ERROR:
 
@@ -53,6 +53,14 @@ test:
 mac:
 	xcodebuild -project Crumpets.xcodeproj -scheme CrumpetsMac -configuration Release \
 	  -derivedDataPath $(DERIVED) build
+
+# `open` brings a running copy forward and does not start the new build.
+run:
+	@if [ -n "$$(lsappinfo find bundleID=dev.msrl.crumpets)" ]; then \
+	  echo "Crumpets is already open. Quit it, then run make run again." >&2; exit 1; \
+	fi
+	$(MAKE) mac
+	open $(PRODUCTS)/Release/Crumpets.app
 
 # Development signing needs DEVELOPMENT_TEAM in Config/Signing.local.xcconfig.
 ipad:

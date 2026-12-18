@@ -9,7 +9,7 @@
 - XcodeGen generates `Crumpets.xcodeproj` from `project.yml`. Both are committed; after changing `project.yml`, run `make project` and commit the result.
 
 ## Build
-- `make mac` builds the macOS app, signed to run locally.
+- `make mac` builds the macOS app, signed to run locally. `make run` builds it and opens it, and fails if the app is already open.
 - `make ipad-unsigned` builds the iPad app and driver without signing.
 - `make ipad` signs a development build. It needs `DEVELOPMENT_TEAM` in the gitignored `Config/Signing.local.xcconfig`. See `ipad/README.md`.
 - `make ios-archive` and `make ios-upload` archive and upload the iPad app for TestFlight, with the marketing version `0.YYYYMMDD.N` from `tools/gitcalver.sh`. They need a clean tree on `main`. `tools/gitcalver.sh` is vendored unchanged from a gitcalver release; never edit it.
