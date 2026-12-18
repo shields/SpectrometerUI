@@ -180,6 +180,11 @@ struct ColorVectorGraphic: View {
                         // A touch screen has no hover to end the selection, so a repeated tap ends it there.
                         selected = tapped == selected && !hovering ? nil : tapped
                     }
+                    #if os(iOS)
+                    .gesture(HorizontalPan { location in
+                        if let bin = bin(at: location, in: geometry.size) { selected = bin }
+                    })
+                    #endif
                 if let hue = result.hues.first(where: { $0.number == selected }) {
                     Callout(title: "Hue bin \(hue.number)",
                             lines: ["Rf,hj \(number(hue.rf, 1))", "Rcs,hj \(number(hue.rcs, 1)) %",

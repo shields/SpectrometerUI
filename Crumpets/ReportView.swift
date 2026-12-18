@@ -114,6 +114,42 @@ struct Callout: View {
     }
 }
 
+#if os(iOS)
+/// A one-finger drag that begins only when it is more horizontal than vertical, which leaves a vertical drag to the
+/// scroll view that the view is in.
+struct HorizontalPan: UIGestureRecognizerRepresentable {
+    let onChange: (CGPoint) -> Void
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let converter: CoordinateSpaceConverter
+
+        init(converter: CoordinateSpaceConverter) {
+            self.converter = converter
+        }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let velocity = converter.localVelocity else { return false }
+            return abs(velocity.x) > abs(velocity.y)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(converter: converter) }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.maximumNumberOfTouches = 1
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        if recognizer.state == .began || recognizer.state == .changed {
+            onChange(context.converter.localLocation)
+        }
+    }
+}
+#endif
+
 private struct ChartSelection<Value: Equatable>: ViewModifier {
     @Binding var selection: Value?
     let resolve: (ChartProxy, CGFloat) -> Value?
@@ -149,6 +185,16 @@ private struct ChartSelection<Value: Equatable>: ViewModifier {
                         selection = selection != nil && repeated && !hovering ? nil : tapped
                         tappedX = selection == nil ? nil : location.x
                     }
+                    #if os(iOS)
+                    .gesture(HorizontalPan { location in
+                        // A finger that leaves the plot keeps the value nearest to it.
+                        let x = min(max(location.x, plot.minX), plot.maxX)
+                        if let value = resolve(proxy, x - plot.minX) {
+                            selection = value
+                            tappedX = x
+                        }
+                    })
+                    #endif
             }
         }
     }
@@ -161,7 +207,8 @@ extension View {
     }
 }
 
-// A callout that reaches past the plot area runs into the axis label, which is drawn over it.
+// A callout that reaches past the plot area runs into the axis label, which is drawn over it. Keep
+// accessibilityHidden(true) off a mark that carries a callout: on iPad it stops the annotation from being drawn.
 @MainActor private var calloutFit: AnnotationOverflowResolution { .init(x: .fit(to: .plot), y: .fit(to: .plot)) }
 
 private struct HueBars: View {
@@ -253,7 +300,6 @@ private struct HueBars: View {
                                 lines: ["Rf,hj \(number(hue.rf, 1))", "Rcs,hj \(number(hue.rcs, 1)) %",
                                         "Rhs,hj \(number(hue.rhs, 3))"])
                     }
-                    .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: domain)
@@ -331,7 +377,7 @@ private struct SpectraChart: View {
             }
             .stroke(color, style: stroke)
             .frame(width: 22, height: 8)
-            Text(name).font(.caption).foregroundStyle(.secondary)
+            Text(name).font(.caption).foregroundStyle(Color.secondary)
         }
     }
 
@@ -355,7 +401,6 @@ private struct SpectraChart: View {
                         Callout(title: "\(number(point.wavelength, 0)) nm",
                                 lines: ["Test \(number(point.test, 1))", "Reference \(number(point.reference, 1))"])
                     }
-                    .accessibilityHidden(true)
                 PointMark(x: .value("Wavelength", point.wavelength), y: .value("Relative power", point.test))
                     .foregroundStyle(testColor)
                     .symbolSize(30)
@@ -409,7 +454,6 @@ private struct SampleBars: View {
                     .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
                         Callout(title: "CES \(sample.number)", lines: ["Rf,CES \(number(sample.rf, 1))"])
                     }
-                    .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: 0...100)
@@ -465,7 +509,6 @@ private struct CriBars: View {
                     .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
                         Callout(title: "R\(sample.number) \(number(sample.r, 1))", lines: [sample.name])
                     }
-                    .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: min(0, (lowest / 20).rounded(.down) * 20)...100)
@@ -510,7 +553,6 @@ private struct IrradianceChart: View {
                         Callout(title: "\(number(sample.wavelength, 0)) nm",
                                 lines: ["\(number(sample.irradiance, digits)) W m⁻² nm⁻¹"])
                     }
-                    .accessibilityHidden(true)
                 PointMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
                     .symbolSize(30)
                     .accessibilityHidden(true)
@@ -993,22 +1035,25 @@ private struct ErrorRow: View {
     private var regular: Bool { sizeClass != .compact }
 
     var body: some View {
+        session(announcements(saveDialogs(
+            content
+                .padding(regular ? 20 : 12)
+                .toolbar { toolbar }
+                .environment(instrument)
+                .focusedSceneValue(\.instrument, instrument)
+                .focusedSceneValue(\.reportActions,
+                                   ReportActions(tab: $tab, spectrumRange: $spectrumRange, saveCapture: beginSave,
+                                                 isChoosingFolder: chooseFolder, savedCapture: saved)))))
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: spacing) {
-            controls
+            statusRow
             if let error = instrument.error {
                 ErrorRow(message: error)
             }
             if let reading = instrument.reading {
-                if regular {
-                    HStack(spacing: spacing) {
-                        headerText(reading)
-                        Spacer()
-                        tabPicker
-                    }
-                } else {
-                    headerText(reading)
-                    tabPicker
-                }
+                if !regular { tabPicker }
                 Group {
                     switch tab {
                     case .colorRendition:
@@ -1024,155 +1069,185 @@ private struct ErrorRow: View {
                                        description: Text(reason))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ContentUnavailableView {
-                    Label("Waiting for a spectrum", systemImage: "waveform.path.ecg")
-                } description: {
-                    if let advice = instrument.waitingAdvice {
-                        Text(advice)
-                    }
-                    #if os(iOS)
-                    if instrument.isLookingForDevice, let failure = instrument.driverSettingFailure {
-                        Text("iPadOS did not say whether the driver is on: \(failure)")
-                            .font(.footnote)
-                            .textSelection(.enabled)
-                    }
-                    #endif
-                } actions: {
-                    #if os(iOS)
-                    if instrument.offersDriverSettings,
-                       let settings = URL(string: UIApplication.openSettingsURLString) {
-                        Button("Open Settings") { openURL(settings) }
-                    }
-                    #endif
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                waiting
             }
         }
-        .padding(regular ? 20 : 12)
-        .environment(instrument)
-        .focusedSceneValue(\.instrument, instrument)
-        .focusedSceneValue(\.reportActions,
-                           ReportActions(tab: $tab, spectrumRange: $spectrumRange, saveCapture: beginSave,
-                                         isChoosingFolder: chooseFolder, savedCapture: saved))
-        .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder],
-                      allowsMultipleSelection: false) { result in
-            defer { exporting = nil }
-            saveError = nil
-            do {
-                guard let directory = try result.get().first else { return }
-                let scoped = directory.startAccessingSecurityScopedResource()
-                defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
-                saved = nil
-                saved = try exporting.map { try Capture.save($0, to: directory) }
-            } catch {
-                if (error as NSError).code != NSUserCancelledError {
-                    saveError = error.localizedDescription
-                }
-            }
-        } onCancellation: {
-            exporting = nil
-        }
-        .fileDialogConfirmationLabel("Save")
-        .fileDialogMessage("Choose a folder. The capture gets a folder of its own under Captures in it.")
-        .alert("The capture could not be saved.",
-               isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(saveError ?? "")
-        }
-        .onChange(of: SessionNews(error: instrument.error, status: instrument.status)) { old, new in
-            // A new error is announced in place of the state it leaves the session in, and a session that is stopping
-            // announces the state it stops in.
-            if let error = new.error, error != old.error {
-                announce(error, urgent: true)
-            } else if new.status != old.status, instrument.state != .stopping {
-                announce(new.status)
-            }
-        }
-        .onChange(of: unavailableReason) { _, reason in
-            if let reason { announce(reason) }
-        }
-        .onChange(of: saved) { _, saved in
-            if let saved { announce("Capture saved to \(saved.lastPathComponent)") }
-        }
-        .task {
-            while !Task.isCancelled {
-                instrument.connectIfReady()
-                do { try await Task.sleep(for: .seconds(1)) } catch { break }
-            }
-        }
-        .onDisappear { instrument.stop() }
-        #if os(iOS)
-        // A task of its own, so that looking for the Y2 never waits for the system's answer.
-        .task {
-            while !Task.isCancelled {
-                await instrument.refreshDriverSetting()
-                do { try await Task.sleep(for: .seconds(1)) } catch { break }
-            }
-        }
-        // A locked screen puts the app in the background, which stops the Y2.
-        .onChange(of: instrument.isConnectingOrLive, initial: true) { _, busy in
-            UIApplication.shared.isIdleTimerDisabled = busy
-        }
-        .onChange(of: scenePhase) { _, phase in
-            switch phase {
-            case .active:
-                instrument.setForeground(true)
-            case .background:
-                instrument.setForeground(false)
-                let task = UIApplication.shared.beginBackgroundTask(withName: "Stop the Y2", expirationHandler: nil)
-                Task {
-                    await Session.stopAll()
-                    UIApplication.shared.endBackgroundTask(task)
-                }
-            default:
-                break
-            }
-        }
-        #endif
     }
 
-    @ViewBuilder private var controls: some View {
+    private var waiting: some View {
+        ContentUnavailableView {
+            Label("Waiting for a spectrum", systemImage: "waveform.path.ecg")
+        } description: {
+            if let advice = instrument.waitingAdvice {
+                Text(advice)
+            }
+            #if os(iOS)
+            if instrument.isLookingForDevice, let failure = instrument.driverSettingFailure {
+                Text("iPadOS did not say whether the driver is on: \(failure)")
+                    .font(.footnote)
+                    .textSelection(.enabled)
+            }
+            #endif
+        } actions: {
+            #if os(iOS)
+            if instrument.offersDriverSettings, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Button("Open Settings") { openURL(settings) }
+            }
+            #endif
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // A wide window holds two segments and two buttons beside its title. A narrow one keeps the tabs in the content,
+    // so that the buttons stay out of the toolbar's overflow menu.
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if regular {
+            ToolbarItem(placement: .principal) {
+                tabPicker.disabled(instrument.reading == nil)
+            }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            // One button, so that keyboard focus and the VoiceOver cursor stay on it when its title changes.
+            Button(instrument.canResume ? "Resume" : "Pause",
+                   systemImage: instrument.canResume ? "play.fill" : "pause.fill") {
+                if instrument.canResume { instrument.resume() } else { instrument.pause() }
+            }
+            .disabled(!instrument.canPauseOrResume)
+            .help(instrument.canResume ? "Continue reading" : "Stop reading and keep the last reading on screen")
+            Button("Save Capture…", systemImage: "square.and.arrow.down", action: beginSave)
+                .disabled(instrument.reading == nil)
+                .help("Save the displayed reading in a folder you choose")
+        }
+    }
+
+    private func saveDialogs(_ view: some View) -> some View {
+        view
+            .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder],
+                          allowsMultipleSelection: false) { result in
+                defer { exporting = nil }
+                saveError = nil
+                do {
+                    guard let directory = try result.get().first else { return }
+                    let scoped = directory.startAccessingSecurityScopedResource()
+                    defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
+                    saved = nil
+                    saved = try exporting.map { try Capture.save($0, to: directory) }
+                } catch {
+                    if (error as NSError).code != NSUserCancelledError {
+                        saveError = error.localizedDescription
+                    }
+                }
+            } onCancellation: {
+                exporting = nil
+            }
+            .fileDialogConfirmationLabel("Save")
+            .fileDialogMessage("Choose a folder. The capture gets a folder of its own under Captures in it.")
+            .alert("The capture could not be saved.",
+                   isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+                Button("OK") {}
+            } message: {
+                Text(saveError ?? "")
+            }
+    }
+
+    private func announcements(_ view: some View) -> some View {
+        view
+            .onChange(of: SessionNews(error: instrument.error, status: instrument.status)) { old, new in
+                // A new error is announced in place of the state it leaves the session in, and a session that is
+                // stopping announces the state it stops in.
+                if let error = new.error, error != old.error {
+                    announce(error, urgent: true)
+                } else if new.status != old.status, instrument.state != .stopping {
+                    announce(new.status)
+                }
+            }
+            .onChange(of: unavailableReason) { _, reason in
+                if let reason { announce(reason) }
+            }
+            .onChange(of: saved) { _, saved in
+                if let saved { announce("Capture saved to \(saved.lastPathComponent)") }
+            }
+    }
+
+    private func session(_ view: some View) -> some View {
+        view
+            .task {
+                while !Task.isCancelled {
+                    instrument.connectIfReady()
+                    do { try await Task.sleep(for: .seconds(1)) } catch { break }
+                }
+            }
+            .onDisappear { instrument.stop() }
+            #if os(iOS)
+            // A task of its own, so that looking for the Y2 never waits for the system's answer.
+            .task {
+                while !Task.isCancelled {
+                    await instrument.refreshDriverSetting()
+                    do { try await Task.sleep(for: .seconds(1)) } catch { break }
+                }
+            }
+            // A locked screen puts the app in the background, which stops the Y2.
+            .onChange(of: instrument.isConnectingOrLive, initial: true) { _, busy in
+                UIApplication.shared.isIdleTimerDisabled = busy
+            }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active:
+                    instrument.setForeground(true)
+                case .background:
+                    instrument.setForeground(false)
+                    let task = UIApplication.shared.beginBackgroundTask(withName: "Stop the Y2", expirationHandler: nil)
+                    Task {
+                        await Session.stopAll()
+                        UIApplication.shared.endBackgroundTask(task)
+                    }
+                default:
+                    break
+                }
+            }
+            #endif
+    }
+
+    // The layout follows the size class, not what fits, so that a text that changes with a reading never moves
+    // the report between one row and two.
+    @ViewBuilder private var statusRow: some View {
         if regular {
             HStack(spacing: spacing) {
-                connection
-                Spacer()
-                actions
+                connection.layoutPriority(1)
+                header.layoutPriority(1)
+                Spacer(minLength: 0)
+                savedCapture
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
-                connection
-                HStack(spacing: spacing) { actions }
+            HStack(spacing: spacing) {
+                connection.layoutPriority(1)
+                Spacer(minLength: 0)
+                savedCapture
             }
+            header
         }
     }
 
     @ViewBuilder private var connection: some View {
-        HStack(spacing: spacing) {
-            #if os(macOS)
-            if instrument.needsPortChoice {
-                Picker("Serial port", selection: Binding(get: { instrument.port }, set: { instrument.choose($0) })) {
-                    Text("Choose a Port").tag("")
-                    ForEach(instrument.ports, id: \.self) { Text(Instrument.portName($0)).tag($0) }
-                }
-                .fixedSize()
-                .disabled(instrument.state != .disconnected)
-                .help("To tell which port is the Y2's, unplug the Y2 and see which port leaves the list.")
+        #if os(macOS)
+        if instrument.needsPortChoice {
+            Picker("Serial port", selection: Binding(get: { instrument.port }, set: { instrument.choose($0) })) {
+                Text("Choose a Port").tag("")
+                ForEach(instrument.ports, id: \.self) { Text(Instrument.portName($0)).tag($0) }
             }
-            #endif
-            Text(instrument.status).foregroundStyle(.secondary).lineLimit(1).help(instrument.status)
+            .fixedSize()
+            .disabled(instrument.state != .disconnected)
+            .help("To tell which port is the Y2's, unplug the Y2 and see which port leaves the list.")
         }
+        #endif
+        Text(instrument.status).foregroundStyle(.secondary).lineLimit(1).help(instrument.status)
     }
 
-    @ViewBuilder private var actions: some View {
-        // One button, so that keyboard focus and the VoiceOver cursor stay on it when its title changes.
-        Button(instrument.canResume ? "Resume" : "Pause", systemImage: instrument.canResume ? "play.fill" : "pause.fill") {
-            if instrument.canResume { instrument.resume() } else { instrument.pause() }
-        }
-        .disabled(!instrument.canPauseOrResume)
-        Button("Save Capture…", systemImage: "square.and.arrow.down", action: beginSave)
-            .disabled(instrument.reading == nil)
-            .help("Save the displayed reading in a folder you choose")
+    @ViewBuilder private var header: some View {
+        if let reading = instrument.reading { headerText(reading) }
+    }
+
+    @ViewBuilder private var savedCapture: some View {
         if let saved {
             Text("Saved \(saved.lastPathComponent)")
                 .font(.caption)

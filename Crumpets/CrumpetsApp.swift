@@ -41,8 +41,12 @@ import AppKit
         }
         .commands { ReportCommands() }
         #else
-        WindowGroup { ReportView() }
-            .commands { ReportCommands() }
+        WindowGroup {
+            NavigationStack {
+                ReportView().navigationTitle("Crumpets").toolbarTitleDisplayMode(.inline)
+            }
+        }
+        .commands { ReportCommands() }
         #endif
     }
 }

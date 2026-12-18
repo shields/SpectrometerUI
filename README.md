@@ -31,9 +31,9 @@ Color Rendition needs a spectrum that covers 380–780 nm and a CCT from 1150 K 
 
 A value shows a dash (—) when the spectrum does not cover the range it is defined over: 380–780 nm for illuminance, the non-visual values and every color value except peak wavelength, and its own band for each plant value. The Y2 measures 340–1000 nm, so this applies only to a device that reports a narrower range.
 
-On the Mac, hover over a chart or the color vector graphic to see exact values; on the iPad, tap it. **Pause** stops acquisition and keeps the last reading on screen, and **Resume** continues. If the Y2 stops with an error, the app waits until you choose **Resume** or the Y2 is connected again.
+On the Mac, hover over a chart or the color vector graphic to see exact values; on the iPad, tap it, or drag across it. The toolbar has the two tabs and two buttons. **Pause** stops acquisition and keeps the last reading on screen, and **Resume** continues. **Save Capture…** saves the displayed reading. If the Y2 stops with an error, the app waits until you choose **Resume** or the Y2 is connected again.
 
-The menu bar has the same commands, with keyboard shortcuts: **Save Capture…** (⌘S) in the File menu, **Pause** and **Resume** (⌘R) in the Spectrometer menu, and the two tabs (⌘1 and ⌘2) and the spectrum range in the View menu.
+The menu bar has the toolbar's commands, with keyboard shortcuts: **Save Capture…** (⌘S) in the File menu, **Pause** and **Resume** (⌘R) in the Spectrometer menu, and the two tabs (⌘1 and ⌘2) and the spectrum range in the View menu.
 
 To take values to another app, use the Edit menu. **Copy Reading** (⇧⌘C) copies the values of both tabs, one name and value to a line, and **Copy Spectrum** (⌥⌘C) copies the measured spectrum as a table of wavelength and spectral irradiance. Both paste into the cells of a spreadsheet. To copy one value, right-click it on the Mac, or touch and hold it on the iPad.
 
