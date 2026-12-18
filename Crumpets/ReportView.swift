@@ -986,6 +986,9 @@ private struct ErrorRow: View {
     #endif
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
+    #if os(iOS)
+    @Environment(\.openURL) private var openURL
+    #endif
 
     private var regular: Bool { sizeClass != .compact }
 
@@ -1024,18 +1027,21 @@ private struct ErrorRow: View {
                 ContentUnavailableView {
                     Label("Waiting for a spectrum", systemImage: "waveform.path.ecg")
                 } description: {
-                    #if os(iOS)
-                    if instrument.ports.isEmpty {
-                        Text(instrument.noDeviceAdvice)
-                        if let failure = instrument.driverSettingFailure {
-                            Text("iPadOS did not say whether the driver is on: \(failure)")
-                                .font(.footnote)
-                                .textSelection(.enabled)
-                        }
-                    }
-                    #else
                     if let advice = instrument.waitingAdvice {
                         Text(advice)
+                    }
+                    #if os(iOS)
+                    if instrument.isLookingForDevice, let failure = instrument.driverSettingFailure {
+                        Text("iPadOS did not say whether the driver is on: \(failure)")
+                            .font(.footnote)
+                            .textSelection(.enabled)
+                    }
+                    #endif
+                } actions: {
+                    #if os(iOS)
+                    if instrument.offersDriverSettings,
+                       let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Button("Open Settings") { openURL(settings) }
                     }
                     #endif
                 }
@@ -1103,6 +1109,10 @@ private struct ErrorRow: View {
                 await instrument.refreshDriverSetting()
                 do { try await Task.sleep(for: .seconds(1)) } catch { break }
             }
+        }
+        // A locked screen puts the app in the background, which stops the Y2.
+        .onChange(of: instrument.isConnectingOrLive, initial: true) { _, busy in
+            UIApplication.shared.isIdleTimerDisabled = busy
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

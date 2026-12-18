@@ -34,10 +34,13 @@ extension Color {
     var reading: Reading?
     var error: String?
     var driverSetting = DriverSetting.unknown(failure: nil)
+    private var driverSettingAnswered = false
 
     var canResume: Bool { paused || failedPorts != nil }
 
     var canPauseOrResume: Bool { canResume || (state != .stopping && Discovery.unsupportedReason == nil) }
+
+    var isConnectingOrLive: Bool { state == .connecting || state == .live }
 
     var needsPortChoice: Bool { ports.count > 1 || (chosenPort != nil && port.isEmpty && !ports.isEmpty) }
 
@@ -63,10 +66,12 @@ extension Color {
 
     #if os(macOS)
     private static let portKey = "serialPort"
+    #endif
 
-    /// What to do on the Mac while no session is running; nil while one is starting or stopping.
+    /// What to do while no session is running, or nil where there is nothing to do but wait.
     var waitingAdvice: String? {
         guard state == .disconnected, Discovery.unsupportedReason == nil else { return nil }
+        #if os(macOS)
         if paused { return "Reading is paused. Choose Resume to continue." }
         if failedPorts != nil { return "Choose Resume, or unplug the Y2 and plug it in again." }
         if ports.isEmpty { return "Connect the Y2 to this Mac by USB." }
@@ -80,8 +85,21 @@ extension Color {
                 """
         }
         return nil
+        #else
+        if paused { return "Reading is paused. Tap Resume to continue." }
+        if failedPorts != nil { return "Tap Resume, or unplug the Y2 and plug it in again." }
+        return ports.isEmpty ? noDeviceAdvice : nil
+        #endif
     }
-    #endif
+
+    /// Whether the app is waiting for a Y2 to be found, which on iPad the driver's setting in Settings can prevent.
+    var isLookingForDevice: Bool {
+        state == .disconnected && !paused && failedPorts == nil && ports.isEmpty && Discovery.unsupportedReason == nil
+    }
+
+    /// Whether to offer the app's page of Settings, where the driver is turned on: while no Y2 is found and the
+    /// system's latest answer is not that the driver is on.
+    var offersDriverSettings: Bool { isLookingForDevice && driverSettingAnswered && driverSetting != .on }
 
     /// What to do while no Y2 is found on iPad, as far as the driver's setting in Settings is known.
     var noDeviceAdvice: String {
@@ -117,6 +135,7 @@ extension Color {
         if found != ports { ports = found }
         // Nothing asks the system while a Y2 is found, so its last answer is out of date once the Y2 is gone.
         if !ports.isEmpty, driverSetting != .unknown(failure: nil) { driverSetting = .unknown(failure: nil) }
+        if !ports.isEmpty, driverSettingAnswered { driverSettingAnswered = false }
         if let chosenPort {
             port = ports.contains(chosenPort) ? chosenPort : ""
         } else if port.isEmpty || !ports.contains(port) {
@@ -139,8 +158,9 @@ extension Color {
     func refreshDriverSetting() async {
         guard ports.isEmpty, inForeground, Discovery.unsupportedReason == nil else { return }
         let setting = await Task.detached { Discovery.driverSetting() }.value
-        guard ports.isEmpty, setting != driverSetting else { return }
-        driverSetting = setting
+        guard ports.isEmpty else { return }
+        if !driverSettingAnswered { driverSettingAnswered = true }
+        if setting != driverSetting { driverSetting = setting }
     }
     #endif
 
