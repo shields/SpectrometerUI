@@ -33,20 +33,24 @@ A value shows a dash (—) when the spectrum does not cover the range it is defi
 
 On the Mac, hover over a chart or the color vector graphic to see exact values; on the iPad, tap it. **Pause** stops acquisition and keeps the last reading on screen, and **Resume** continues. If the Y2 stops with an error, the app waits until you choose **Resume** or the Y2 is connected again.
 
+The menu bar has the same commands, with keyboard shortcuts: **Save Capture…** (⌘S) in the File menu, **Pause** and **Resume** (⌘R) in the Spectrometer menu, and the two tabs (⌘1 and ⌘2) and the spectrum range in the View menu.
+
+To take values to another app, use the Edit menu. **Copy Reading** (⇧⌘C) copies the values of both tabs, one name and value to a line, and **Copy Spectrum** (⌥⌘C) copies the measured spectrum as a table of wavelength and spectral irradiance. Both paste into the cells of a spreadsheet. To copy one value, right-click it on the Mac, or touch and hold it on the iPad.
+
 ### Captures
 
-**Save capture…** freezes the displayed reading for export while acquisition continues. In the folder you choose, each capture gets its own folder under `Captures/` with:
+**Save Capture…** freezes the displayed reading for export while acquisition continues. In the folder you choose, each capture gets its own folder under `Captures/` with:
 
 - `spectrum.spdx`: the full spectrum as spectral irradiance in W/(m²·nm), in the ANSI/IES TM-27-20 SPDX format, which the [IES Spectral Calculator](https://ies.org/standards/standards-toolbox/tm-30-spectral-calculator/) imports.
 - `device-frame.bin`: the frame exactly as the Y2 sent it.
 - `measurement.json`: the exposure, the timestamp and the computed values, including the TM-30 values per hue bin and per sample and the design intent levels.
 - `report.html`: a self-contained copy of both tabs.
 
-On the Mac, **Show in Finder** selects the saved folder.
+The app shows the name of the saved folder. On the Mac, **Show in Finder** selects it. If a capture cannot be saved, an alert gives the reason.
 
 ## Use it
 
-**Mac:** macOS 15 or later. Connect the Y2 by USB. If several CH340 serial ports are present, choose the Y2's port from the menu; to find it, compare the list before and after plugging it in.
+**Mac:** macOS 15 or later. Connect the Y2 by USB. If several CH340 serial ports are present, choose the Y2's port from the pop-up menu in the window or from Spectrometer → Serial Port; to find it, compare the list before and after plugging it in. The Mac app remembers the port, the tab and the spectrum range for the next time it opens.
 
 **iPad:** an iPad with an M-series chip and iPadOS 26 or later. The app reaches the Y2 through its own USBDriverKit driver, which you turn on in Settings → Apps → Crumpets. The [iPad guide](ipad/README.md) covers the driver, signing and TestFlight.
 

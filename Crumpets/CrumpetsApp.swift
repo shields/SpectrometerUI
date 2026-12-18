@@ -9,6 +9,11 @@ import AppKit
 
 #if os(macOS)
 @MainActor private final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // The app has one window, so the View menu's tab bar items would do nothing.
+        NSWindow.allowsAutomaticWindowTabbing = false
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
             await Session.stopAll()
@@ -34,8 +39,10 @@ import AppKit
             return WindowPlacement(size: CGSize(width: max(960, min(screen.width * 0.9, 1680)),
                                                 height: max(660, min(screen.height * 0.9, 1050))))
         }
+        .commands { ReportCommands() }
         #else
         WindowGroup { ReportView() }
+            .commands { ReportCommands() }
         #endif
     }
 }

@@ -37,6 +37,8 @@ extension Color {
 
     var canResume: Bool { paused || failedPorts != nil }
 
+    var canPauseOrResume: Bool { canResume || (state != .stopping && Discovery.unsupportedReason == nil) }
+
     var needsPortChoice: Bool { ports.count > 1 || (chosenPort != nil && port.isEmpty && !ports.isEmpty) }
 
     var status: String {
@@ -58,6 +60,28 @@ extension Color {
             return "Waiting for the Y2"
         }
     }
+
+    #if os(macOS)
+    private static let portKey = "serialPort"
+
+    /// What to do on the Mac while no session is running; nil while one is starting or stopping.
+    var waitingAdvice: String? {
+        guard state == .disconnected, Discovery.unsupportedReason == nil else { return nil }
+        if paused { return "Reading is paused. Choose Resume to continue." }
+        if failedPorts != nil { return "Choose Resume, or unplug the Y2 and plug it in again." }
+        if ports.isEmpty { return "Connect the Y2 to this Mac by USB." }
+        if let chosenPort, !ports.contains(chosenPort) {
+            return "Connect the Y2 to the USB socket it was in, or choose another port."
+        }
+        if port.isEmpty {
+            return """
+                More than one serial port of the Y2's kind is connected. Choose the Y2's port. To tell which it is, \
+                unplug the Y2 and see which port leaves the list.
+                """
+        }
+        return nil
+    }
+    #endif
 
     /// What to do while no Y2 is found on iPad, as far as the driver's setting in Settings is known.
     var noDeviceAdvice: String {
@@ -97,6 +121,15 @@ extension Color {
             port = ports.contains(chosenPort) ? chosenPort : ""
         } else if port.isEmpty || !ports.contains(port) {
             port = ports.count == 1 ? ports[0] : ""
+            #if os(macOS)
+            // The port chosen in an earlier run counts as chosen only while it is one of several. A lone port is
+            // taken whatever was chosen before, so a Y2 moved to another USB socket is not waited for.
+            if ports.count > 1, let remembered = UserDefaults.standard.string(forKey: Self.portKey),
+               ports.contains(remembered) {
+                chosenPort = remembered
+                port = remembered
+            }
+            #endif
         }
     }
 
@@ -114,6 +147,9 @@ extension Color {
     func choose(_ selection: String) {
         chosenPort = selection.isEmpty ? nil : selection
         port = selection
+        #if os(macOS)
+        UserDefaults.standard.set(chosenPort, forKey: Self.portKey)
+        #endif
     }
 
     func connectIfReady() {

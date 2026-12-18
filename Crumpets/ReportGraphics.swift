@@ -30,6 +30,7 @@ struct ColorVectorGraphic: View {
     let result: Tm30Result
     @State private var selected: Int?
     @State private var hovering = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private static let extent = 1.5
     private static let minimumSide = 142.0
@@ -53,7 +54,8 @@ struct ColorVectorGraphic: View {
     }
 
     private var plot: some View {
-        Canvas { context, size in
+        let labelColor = contrast == .increased ? Color.black : figureGray
+        return Canvas { context, size in
             let side = min(size.width, size.height)
             let scale = side / (2 * Self.extent)
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -138,12 +140,12 @@ struct ColorVectorGraphic: View {
 
             for hue in result.hues {
                 let label = context.resolve(Text("\(hue.number)").font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(figureGray))
+                    .foregroundStyle(labelColor))
                 context.draw(label, at: polar(1.38, 22.5 * Double(hue.number - 1) + 11.25))
             }
 
             func corner(_ symbol: String, _ value: String, _ anchor: UnitPoint) {
-                let name = Text(symbol).font(.system(size: 10)).foregroundStyle(figureGray)
+                let name = Text(symbol).font(.system(size: 10)).foregroundStyle(labelColor)
                 let figure = Text(value).font(.system(size: 12, weight: .bold).monospacedDigit()).foregroundStyle(.black)
                 let label = context.resolve(Text("\(name) \(figure)"))
                 let inset = 5.0

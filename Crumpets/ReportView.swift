@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Michael Shields
 // SPDX-License-Identifier: BSD-3-Clause
 
+import Accessibility
 import Charts
 import SwiftUI
 import UniformTypeIdentifiers
@@ -26,7 +27,9 @@ private struct Panel<Trailing: View, Content: View>: View {
     @ViewBuilder let trailing: Trailing
     @ViewBuilder let content: Content
 
-    private var heading: some View { Text(title).font(.subheadline.weight(.semibold)) }
+    private var heading: some View {
+        Text(title).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -44,7 +47,45 @@ private struct Panel<Trailing: View, Content: View>: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(10)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .modifier(PanelBackground())
+    }
+}
+
+private struct PanelBackground: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            .overlay {
+                if contrast == .increased { RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary) }
+            }
+    }
+}
+
+/// A context menu that copies each of `items`, and the whole reading where an instrument is in the environment.
+private struct CopyMenu: ViewModifier {
+    let items: [(title: String, text: String)]
+    @Environment(Instrument.self) private var instrument: Instrument?
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            ForEach(items, id: \.title) { item in
+                Button(item.title) { Clipboard.copy(item.text) }
+            }
+            if let instrument {
+                Divider()
+                Button("Copy Reading") {
+                    if let reading = instrument.reading { Clipboard.copy(readingText(reading), tabular: true) }
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    fileprivate func copyMenu(_ values: String...) -> some View {
+        modifier(CopyMenu(items: values.map { ("Copy “\($0)”", $0) }))
     }
 }
 
@@ -57,6 +98,7 @@ extension Panel where Trailing == EmptyView {
 struct Callout: View {
     let title: String
     let lines: [String]
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -66,7 +108,7 @@ struct Callout: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 5)
         .background(.background, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.4)))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(contrast == .increased ? 1 : 0.4)))
         .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
         .fixedSize()
     }
@@ -190,13 +232,18 @@ private struct HueBars: View {
                         if clamped != raw {
                             Image(systemName: raw > 0 ? "chevron.up" : "chevron.down")
                                 .font(.caption2.bold())
-                                .foregroundStyle(.black)
+                                .foregroundStyle(selected == nil || selected == hue.number ? Color.black : .primary)
                                 .fixedSize()
                         }
                     }
+                    .accessibilityLabel("Hue bin \(hue.number)")
+                    .accessibilityValue(valueLabel(raw) + accessibilityUnit)
             }
             if showsZeroLine {
-                RuleMark(y: .value("Zero", 0)).foregroundStyle(.primary).lineStyle(StrokeStyle(lineWidth: 1))
+                RuleMark(y: .value("Zero", 0))
+                    .foregroundStyle(.primary)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .accessibilityHidden(true)
             }
             if let hue = hues.first(where: { $0.number == selected }) {
                 RuleMark(x: .value("Hue bin", String(hue.number)))
@@ -206,6 +253,7 @@ private struct HueBars: View {
                                 lines: ["Rf,hj \(number(hue.rf, 1))", "Rcs,hj \(number(hue.rcs, 1)) %",
                                         "Rhs,hj \(number(hue.rhs, 3))"])
                     }
+                    .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: domain)
@@ -272,6 +320,21 @@ private struct SpectraChart: View {
     let result: Tm30Result
     @State private var selected: Int?
 
+    private let referenceStroke = StrokeStyle(lineWidth: 1.5, dash: [5, 3])
+
+    // The automatic legend shows each series' color alone, and the dashes tell the lines apart without color.
+    private func legendEntry(_ name: String, _ color: Color, _ stroke: StrokeStyle) -> some View {
+        HStack(spacing: 4) {
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 4))
+                path.addLine(to: CGPoint(x: 22, y: 4))
+            }
+            .stroke(color, style: stroke)
+            .frame(width: 22, height: 8)
+            Text(name).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
     var body: some View {
         Chart {
             ForEach(result.spectrum) { point in
@@ -283,7 +346,7 @@ private struct SpectraChart: View {
                 LineMark(x: .value("Wavelength", point.wavelength), y: .value("Relative power", point.reference),
                          series: .value("Series", "Reference"))
                     .foregroundStyle(by: .value("Series", "Reference"))
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                    .lineStyle(referenceStroke)
             }
             if let selected, let point = result.spectrum.first(where: { Int($0.wavelength) == selected }) {
                 RuleMark(x: .value("Wavelength", point.wavelength))
@@ -292,19 +355,27 @@ private struct SpectraChart: View {
                         Callout(title: "\(number(point.wavelength, 0)) nm",
                                 lines: ["Test \(number(point.test, 1))", "Reference \(number(point.reference, 1))"])
                     }
+                    .accessibilityHidden(true)
                 PointMark(x: .value("Wavelength", point.wavelength), y: .value("Relative power", point.test))
                     .foregroundStyle(testColor)
                     .symbolSize(30)
+                    .accessibilityHidden(true)
                 PointMark(x: .value("Wavelength", point.wavelength), y: .value("Relative power", point.reference))
                     .foregroundStyle(Color.primary)
                     .symbolSize(30)
+                    .accessibilityHidden(true)
             }
         }
         .chartForegroundStyleScale(["Test": testColor, "Reference": Color.primary])
         .chartXScale(domain: 380...780)
         .chartXAxisLabel("Wavelength (nm)")
         .chartYAxisLabel("Relative power", position: .leading)
-        .chartLegend(position: .top, alignment: .trailing)
+        .chartLegend(position: .top, alignment: .trailing) {
+            HStack(spacing: 12) {
+                legendEntry("Test", testColor, StrokeStyle(lineWidth: 2))
+                legendEntry("Reference", .primary, referenceStroke)
+            }
+        }
         .chartSelection($selected) { proxy, x in proxy.value(atX: x, as: Double.self).map { Int($0.rounded()) } }
         .accessibilityLabel("Test and reference spectra from 380 to 780 nanometers at equal luminance")
     }
@@ -338,6 +409,7 @@ private struct SampleBars: View {
                     .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
                         Callout(title: "CES \(sample.number)", lines: ["Rf,CES \(number(sample.rf, 1))"])
                     }
+                    .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: 0...100)
@@ -358,6 +430,8 @@ private struct SampleBars: View {
             proxy.value(atX: x, as: Double.self).map { Int($0.rounded()) }.flatMap { (1...99).contains($0) ? $0 : nil }
         }
         .accessibilityLabel("Fidelity of each of the 99 color evaluation samples")
+        .accessibilityValue(result.samples.min { $0.rf < $1.rf }
+            .map { "Lowest is CES \($0.number), \(number($0.rf, 0))" } ?? "")
     }
 }
 
@@ -382,6 +456,8 @@ private struct CriBars: View {
                 BarMark(x: .value("Test color sample", String(sample.number)), y: .value("Ri", sample.r))
                     .foregroundStyle(Color(sample.color))
                     .opacity(selected == nil || selected == sample.number ? 1 : 0.4)
+                    .accessibilityLabel("R\(sample.number), \(sample.name)")
+                    .accessibilityValue(number(sample.r, 0))
             }
             if let sample = result.cri.first(where: { $0.number == selected }) {
                 RuleMark(x: .value("Test color sample", String(sample.number)))
@@ -389,6 +465,7 @@ private struct CriBars: View {
                     .annotation(position: .top, spacing: 0, overflowResolution: calloutFit) {
                         Callout(title: "R\(sample.number) \(number(sample.r, 1))", lines: [sample.name])
                     }
+                    .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: min(0, (lowest / 20).rounded(.down) * 20)...100)
@@ -433,8 +510,10 @@ private struct IrradianceChart: View {
                         Callout(title: "\(number(sample.wavelength, 0)) nm",
                                 lines: ["\(number(sample.irradiance, digits)) W m⁻² nm⁻¹"])
                     }
+                    .accessibilityHidden(true)
                 PointMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
                     .symbolSize(30)
+                    .accessibilityHidden(true)
             }
         }
         .chartXScale(domain: (samples.first?.wavelength ?? 0)...(samples.last?.wavelength ?? 1))
@@ -446,6 +525,8 @@ private struct IrradianceChart: View {
             }
         }
         .accessibilityLabel("Live spectral irradiance")
+        .accessibilityValue(samples.max { $0.irradiance < $1.irradiance }
+            .map { "Peak at \(number($0.wavelength, 0)) nanometers" } ?? "")
     }
 }
 
@@ -470,21 +551,16 @@ private struct ScalarStrip: View {
     let columns: Int
 
     var body: some View {
-        let first = result.hues[0]
-        let items: [(String, String)] = [
-            ("Rf", number(result.rf, 0)), ("Rg", number(result.rg, 0)),
-            ("CCT", number(result.cct, 0) + " K"), ("Duv", number(result.duv, 4)),
-            ("Rf,h1 (red bin 1)", number(first.rf, 0)), ("Rcs,h1 (red bin 1)", number(first.rcs, 0) + "%"),
-            ("CRI Ra (CIE 13.3-1995)", number(result.ra, 0)), ("R9 (CIE 13.3-1995)", number(result.r9, 0))
-        ]
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .leading), count: columns),
                   alignment: .leading, spacing: 6) {
-            ForEach(items, id: \.0) { item in
+            ForEach(scalarValues(result)) { item in
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.0).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    Text(item.1).font(.title3.monospacedDigit().weight(.semibold))
+                    Text(item.name).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(item.value).font(.title3.monospacedDigit().weight(.semibold))
                 }
+                .copyMenu(item.value)
                 .accessibilityElement(children: .combine)
+                .help(item.help)
             }
         }
     }
@@ -516,6 +592,7 @@ private struct DesignIntentRow: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .copyMenu(intent.code)
         .accessibilityElement(children: .combine)
     }
 
@@ -527,20 +604,30 @@ private struct UnavailableBanner: View {
     let reason: String
 
     var body: some View {
-        Label(reason, systemImage: "exclamationmark.triangle")
-            .font(.title3.bold())
-            .foregroundStyle(.orange)
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
-            .accessibilityLabel("\(subject) unavailable: \(reason)")
+        Label {
+            Text(reason).textSelection(.enabled)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+        .font(.title3.bold())
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityLabel("\(subject) unavailable: \(reason)")
     }
 }
 
-private enum SpectrumRange: String, CaseIterable, Identifiable {
-    case tm30 = "TM-30 range"
-    case full = "Full measured"
+enum SpectrumRange: String, CaseIterable, Identifiable {
+    case tm30
+    case full
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .tm30: "TM-30 Range"
+        case .full: "Full Measured"
+        }
+    }
 }
 
 struct ReportBody: View {
@@ -548,7 +635,7 @@ struct ReportBody: View {
     let samples: [Sample]
     let illuminance: Double?
     let regular: Bool
-    @State private var spectrumRange = SpectrumRange.tm30
+    @Binding var spectrumRange: SpectrumRange
 
     var body: some View {
         if regular {
@@ -662,7 +749,7 @@ struct ReportBody: View {
                 : "Measured spectral irradiance, \(number(samples.first?.wavelength ?? 0, 0))–"
                     + "\(number(samples.last?.wavelength ?? 0, 0)) nm") {
             Picker("Spectrum range", selection: $spectrumRange) {
-                ForEach(SpectrumRange.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(SpectrumRange.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -708,20 +795,6 @@ struct ReportBody: View {
     }
 }
 
-private struct Metric: Identifiable {
-    let name: String
-    var value = ""
-    var second: String?
-    var values: [(label: String, value: String)] = []
-    let caption: String
-    var id: String { name }
-}
-
-private struct MetricGroup {
-    let name: String
-    let tiles: [Metric]
-}
-
 private struct MetricTile: View {
     let metric: Metric
 
@@ -749,7 +822,10 @@ private struct MetricTile: View {
                 }
             }
             if let second = metric.second {
-                Text(second).font(.callout.monospacedDigit()).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text("\(second.label) \(second.value)")
+                    .font(.callout.monospacedDigit())
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text(metric.caption)
                 .font(.caption2)
@@ -759,8 +835,22 @@ private struct MetricTile: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .modifier(PanelBackground())
+        #if os(iOS)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 8))
+        #endif
+        .modifier(CopyMenu(items: copyItems))
         .accessibilityElement(children: .combine)
+    }
+
+    private var copyItems: [(title: String, text: String)] {
+        guard metric.values.isEmpty else {
+            return [("Copy \(metric.name)", metric.lines.joined(separator: "\n"))]
+        }
+        // The two values can be the same text, such as two dashes, and the menu identifies its items by their titles.
+        var values = [metric.value]
+        if let second = metric.second, second.value != metric.value { values.append(second.value) }
+        return values.map { ("Copy “\($0)”", $0) }
     }
 
     private func labeled(_ item: (label: String, value: String)) -> some View {
@@ -802,10 +892,11 @@ struct MetricsBody: View {
                 // A tile is as tall as its text, which a scaled-down value or a one-line caption makes
                 // shorter, so each row stretches its tiles to one height.
                 Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
-                    ForEach(groups(result), id: \.name) { group in
+                    ForEach(metricGroups(result), id: \.name) { group in
                         GridRow {
                             Text(group.name)
                                 .font(.headline)
+                                .accessibilityAddTraits(.isHeader)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .gridCellColumns(columns)
                         }
@@ -845,72 +936,37 @@ struct MetricsBody: View {
             return (0..<tiles).map { columns / tiles + ($0 < columns % tiles ? 1 : 0) }
         }
     }
-
-    private func groups(_ result: MetricsResult) -> [MetricGroup] {
-        let nominal = result.duv.map { abs($0) > 0.05 } ?? false
-        let visible = result.coversVisible
-        let needsVisible = "Needs a spectrum from 380 to 780 nm"
-        func lux(_ value: Double?) -> String { value.map { significant($0) } ?? "—" }
-        func ratio(_ value: Double?) -> String { value.map { significant($0) } ?? "—" }
-        func chromaticity(_ first: Double?, _ second: Double?) -> String {
-            guard let first, let second else { return "—" }
-            return number(first, 4) + ", " + number(second, 4)
-        }
-        let dominant = result.dominantWavelength.map { number($0, 0) + " nm" }
-            ?? (visible ? "none: the color is a purple" : "—")
-        return [
-            MetricGroup(name: "Light level", tiles: [
-                Metric(name: "Illuminance", value: result.illuminance.map { significant($0) + " lx" } ?? "—",
-                       caption: visible ? "Light on a surface as the eye sees it" : needsVisible),
-                Metric(name: "Irradiance", value: significant(result.irradiance) + " W/m²",
-                       caption: "Power from \(number(result.minNm, 0)) to \(number(result.maxNm, 0)) nm")
-            ]),
-            MetricGroup(name: "Color", tiles: [
-                Metric(name: "CCT", value: result.cct.map { number($0, 0) + " K" } ?? "—",
-                       second: "Duv " + (result.duv.map { number($0, 4) } ?? "—"),
-                       caption: !visible ? needsVisible
-                           : result.cct == nil ? "Defined from 1000 to 25000 K"
-                           : nominal ? "Nominal only: too far from the blackbody colors"
-                           : "Temperature of the blackbody with the nearest color"),
-                Metric(name: "x, y", value: chromaticity(result.x, result.y),
-                       caption: visible ? "CIE 1931 chromaticity" : needsVisible),
-                Metric(name: "u′, v′", value: chromaticity(result.u, result.v),
-                       caption: visible ? "CIE 1976 UCS chromaticity" : needsVisible),
-                Metric(name: "Peak wavelength", value: number(result.peakWavelength, 0) + " nm",
-                       second: "Dominant " + dominant,
-                       caption: visible ? "Where the spectral irradiance is highest"
-                           : "Dominant needs a spectrum from 380 to 780 nm")
-            ]),
-            MetricGroup(name: "Non-visual (CIE S 026)", tiles: [
-                Metric(name: "Melanopic EDI", value: result.melanopicEdi.map { significant($0) + " lx" } ?? "—",
-                       second: "DER " + ratio(result.melanopicDer),
-                       caption: visible ? "Daylight-equivalent lux for melanopsin, at the sensor" : needsVisible),
-                Metric(name: "Cone EDIs (lx)",
-                       values: [("S", lux(result.sConeEdi)), ("M", lux(result.mConeEdi)), ("L", lux(result.lConeEdi))],
-                       caption: visible ? "Daylight-equivalent lux for each cone type, at the sensor" : needsVisible),
-                Metric(name: "Rods", value: result.rhodopicEdi.map { significant($0) + " lx" } ?? "—",
-                       second: "S/P ratio " + ratio(result.spRatio),
-                       caption: visible ? "Rhodopic EDI: daylight-equivalent lux for rods, at the sensor" : needsVisible)
-            ]),
-            MetricGroup(name: "Plants", tiles: [
-                Metric(name: "PPFD", value: result.ppfd.map { significant($0) + " µmol/m²/s" } ?? "—",
-                       second: "PAR " + (result.par.map { significant($0) + " W/m²" } ?? "—"),
-                       caption: "400–700 nm (ANSI/ASABE S640)"),
-                Metric(name: "Photon bands (µmol/m²/s)",
-                       values: [("Blue 400–500", result.blueFlux.map { significant($0) } ?? "—"),
-                                ("Green 500–600", result.greenFlux.map { significant($0) } ?? "—"),
-                                ("Red 600–700", result.redFlux.map { significant($0) } ?? "—"),
-                                ("Far-red 700–800", result.farRedFlux.map { significant($0) } ?? "—")],
-                       caption: "Band edges in nm (ANSI/ASABE S640)")
-            ])
-        ]
-    }
 }
 
 enum ReportTab: String, CaseIterable, Identifiable {
-    case colorRendition = "Color Rendition"
-    case metrics = "Metrics"
+    case colorRendition
+    case metrics
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .colorRendition: "Color Rendition"
+        case .metrics: "Metrics"
+        }
+    }
+}
+
+/// What VoiceOver is told about the session when it changes.
+private struct SessionNews: Equatable {
+    let error: String?
+    let status: String
+}
+
+private struct ErrorRow: View {
+    let message: String
+
+    var body: some View {
+        Label {
+            Text(message).textSelection(.enabled)
+        } icon: {
+            Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
+        }
+    }
 }
 
 @MainActor struct ReportView: View {
@@ -919,7 +975,15 @@ enum ReportTab: String, CaseIterable, Identifiable {
     @State private var chooseFolder = false
     @State private var saved: URL?
     @State private var saveError: String?
+    // A Mac window's scene storage is discarded when the window closes, which is one way to quit this app. The iPad
+    // app keeps scene storage, because UserDefaults there needs an entry in the privacy manifest.
+    #if os(macOS)
+    @AppStorage("reportTab") private var tab = ReportTab.colorRendition
+    @AppStorage("spectrumRange") private var spectrumRange = SpectrumRange.tm30
+    #else
     @SceneStorage("reportTab") private var tab = ReportTab.colorRendition
+    @SceneStorage("spectrumRange") private var spectrumRange = SpectrumRange.tm30
+    #endif
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -929,10 +993,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
         VStack(alignment: .leading, spacing: spacing) {
             controls
             if let error = instrument.error {
-                Text(error).foregroundStyle(.red).textSelection(.enabled)
-            }
-            if let saveError {
-                Text(saveError).foregroundStyle(.red).textSelection(.enabled)
+                ErrorRow(message: error)
             }
             if let reading = instrument.reading {
                 if regular {
@@ -949,7 +1010,7 @@ enum ReportTab: String, CaseIterable, Identifiable {
                     switch tab {
                     case .colorRendition:
                         ReportBody(tm30: reading.tm30, samples: reading.samples, illuminance: illuminance(reading),
-                                   regular: regular)
+                                   regular: regular, spectrumRange: $spectrumRange)
                     case .metrics:
                         MetricsBody(metrics: reading.metrics, samples: reading.samples, regular: regular)
                     }
@@ -972,17 +1033,27 @@ enum ReportTab: String, CaseIterable, Identifiable {
                                 .textSelection(.enabled)
                         }
                     }
+                    #else
+                    if let advice = instrument.waitingAdvice {
+                        Text(advice)
+                    }
                     #endif
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .padding(regular ? 20 : 12)
-        .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder]) { result in
+        .environment(instrument)
+        .focusedSceneValue(\.instrument, instrument)
+        .focusedSceneValue(\.reportActions,
+                           ReportActions(tab: $tab, spectrumRange: $spectrumRange, saveCapture: beginSave,
+                                         isChoosingFolder: chooseFolder, savedCapture: saved))
+        .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder],
+                      allowsMultipleSelection: false) { result in
             defer { exporting = nil }
             saveError = nil
             do {
-                let directory = try result.get()
+                guard let directory = try result.get().first else { return }
                 let scoped = directory.startAccessingSecurityScopedResource()
                 defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
                 saved = nil
@@ -992,6 +1063,31 @@ enum ReportTab: String, CaseIterable, Identifiable {
                     saveError = error.localizedDescription
                 }
             }
+        } onCancellation: {
+            exporting = nil
+        }
+        .fileDialogConfirmationLabel("Save")
+        .fileDialogMessage("Choose a folder. The capture gets a folder of its own under Captures in it.")
+        .alert("The capture could not be saved.",
+               isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(saveError ?? "")
+        }
+        .onChange(of: SessionNews(error: instrument.error, status: instrument.status)) { old, new in
+            // A new error is announced in place of the state it leaves the session in, and a session that is stopping
+            // announces the state it stops in.
+            if let error = new.error, error != old.error {
+                announce(error, urgent: true)
+            } else if new.status != old.status, instrument.state != .stopping {
+                announce(new.status)
+            }
+        }
+        .onChange(of: unavailableReason) { _, reason in
+            if let reason { announce(reason) }
+        }
+        .onChange(of: saved) { _, saved in
+            if let saved { announce("Capture saved to \(saved.lastPathComponent)") }
         }
         .task {
             while !Task.isCancelled {
@@ -1046,63 +1142,88 @@ enum ReportTab: String, CaseIterable, Identifiable {
             #if os(macOS)
             if instrument.needsPortChoice {
                 Picker("Serial port", selection: Binding(get: { instrument.port }, set: { instrument.choose($0) })) {
-                    Text("Choose a port").tag("")
+                    Text("Choose a Port").tag("")
                     ForEach(instrument.ports, id: \.self) { Text(Instrument.portName($0)).tag($0) }
                 }
                 .fixedSize()
                 .disabled(instrument.state != .disconnected)
+                .help("To tell which port is the Y2's, unplug the Y2 and see which port leaves the list.")
             }
             #endif
-            Text(instrument.status).foregroundStyle(.secondary).lineLimit(1)
+            Text(instrument.status).foregroundStyle(.secondary).lineLimit(1).help(instrument.status)
         }
     }
 
     @ViewBuilder private var actions: some View {
-        if instrument.canResume {
-            Button("Resume", systemImage: "play.fill") { instrument.resume() }
-        } else {
-            Button("Pause", systemImage: "pause.fill") { instrument.pause() }
-                .disabled(instrument.state == .stopping || Discovery.unsupportedReason != nil)
+        // One button, so that keyboard focus and the VoiceOver cursor stay on it when its title changes.
+        Button(instrument.canResume ? "Resume" : "Pause", systemImage: instrument.canResume ? "play.fill" : "pause.fill") {
+            if instrument.canResume { instrument.resume() } else { instrument.pause() }
         }
-        Button("Save capture…", systemImage: "square.and.arrow.down") {
-            exporting = instrument.reading
-            chooseFolder = true
-        }
-        .disabled(instrument.reading == nil)
+        .disabled(!instrument.canPauseOrResume)
+        Button("Save Capture…", systemImage: "square.and.arrow.down", action: beginSave)
+            .disabled(instrument.reading == nil)
+            .help("Save the displayed reading in a folder you choose")
         if let saved {
+            Text("Saved \(saved.lastPathComponent)")
+                .font(.caption)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(saved.path(percentEncoded: false))
             #if os(macOS)
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([saved])
             }
-            #else
-            Text("Saved \(saved.lastPathComponent)").font(.caption).lineLimit(1).truncationMode(.middle)
             #endif
         }
     }
 
     private var tabPicker: some View {
         Picker("Report", selection: $tab) {
-            ForEach(ReportTab.allCases) { Text($0.rawValue).tag($0) }
+            ForEach(ReportTab.allCases) { Text($0.title).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
     }
 
+    private var unavailableReason: String? {
+        guard let reading = instrument.reading else { return nil }
+        switch tab {
+        case .colorRendition:
+            if case .unavailable(let reason) = reading.tm30 { return reason }
+        case .metrics:
+            if case .unavailable(let reason) = reading.metrics { return reason }
+        }
+        return nil
+    }
+
+    private func beginSave() {
+        guard let reading = instrument.reading, !chooseFolder else { return }
+        exporting = reading
+        chooseFolder = true
+    }
+
+    private func announce(_ message: String, urgent: Bool = false) {
+        var announcement = AttributedString(message)
+        if urgent { announcement.accessibilitySpeechAnnouncementPriority = .high }
+        AccessibilityNotification.Announcement(announcement).post()
+    }
+
+    // The device ID is a text of its own, so that a selection in it outlives the readings that change the rest. Where
+    // the header does not fit, the ID is the part that shortens, because the exposure is what a reading changes.
     private func headerText(_ reading: Reading) -> some View {
-        Text(header(reading))
-            .font(.headline)
-            .monospacedDigit()
-            .lineLimit(1)
-            .truncationMode(.middle)
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(reading.device).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+            Text(" · \(reading.samples.count) samples · \(reading.exposure.timeText) · \(reading.exposure.status.text)")
+                .lineLimit(1)
+                .layoutPriority(1)
+        }
+        .font(.headline)
+        .monospacedDigit()
     }
 
     private func illuminance(_ reading: Reading) -> Double? {
         if case .available(let result) = reading.metrics { result.illuminance } else { nil }
-    }
-
-    private func header(_ reading: Reading) -> String {
-        "\(reading.device) · \(reading.samples.count) samples · \(reading.exposure.timeText) · \(reading.exposure.status.text)"
     }
 }
 
@@ -1159,7 +1280,8 @@ func previewSamples() -> [Sample] {
 }
 
 #Preview("Regular") {
-    ReportBody(tm30: .available(previewResult()), samples: previewSamples(), illuminance: 512, regular: true)
+    ReportBody(tm30: .available(previewResult()), samples: previewSamples(), illuminance: 512, regular: true,
+               spectrumRange: .constant(.tm30))
         .padding()
         .frame(width: 1300, height: 760)
 }
@@ -1172,7 +1294,7 @@ func previewSamples() -> [Sample] {
 
 #Preview("Unavailable") {
     ReportBody(tm30: .unavailable("The reading is saturated. Reduce the light or the exposure time."),
-               samples: previewSamples(), illuminance: nil, regular: true)
+               samples: previewSamples(), illuminance: nil, regular: true, spectrumRange: .constant(.tm30))
         .padding()
         .frame(width: 1000, height: 600)
 }
