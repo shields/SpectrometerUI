@@ -40,12 +40,13 @@ func scalarValues(_ result: Tm30Result) -> [ScalarValue] {
 }
 
 /// One tile of the Metrics tab: a single value, or several labeled values, with an optional second value below.
+/// The caption names the standard or range that defines the value, or says why the value is missing or doubtful.
 struct Metric: Identifiable {
     let name: String
     var value = ""
     var second: (label: String, value: String)?
     var values: [(label: String, value: String)] = []
-    let caption: String
+    var caption: String?
     var id: String { name }
 
     /// The tile as lines of a name, a tab and a value.
@@ -75,9 +76,9 @@ func metricGroups(_ result: MetricsResult) -> [MetricGroup] {
     return [
         MetricGroup(name: "Light level", tiles: [
             Metric(name: "Illuminance", value: result.illuminance.map { significant($0) + " lx" } ?? "—",
-                   caption: visible ? "Light on a surface as the eye sees it" : needsVisible),
+                   caption: visible ? nil : needsVisible),
             Metric(name: "Irradiance", value: significant(result.irradiance) + " W/m²",
-                   caption: "Power from \(number(result.minNm, 0)) to \(number(result.maxNm, 0)) nm")
+                   caption: "\(number(result.minNm, 0))–\(number(result.maxNm, 0)) nm")
         ]),
         MetricGroup(name: "Color", tiles: [
             Metric(name: "CCT", value: result.cct.map { number($0, 0) + " K" } ?? "—",
@@ -85,26 +86,25 @@ func metricGroups(_ result: MetricsResult) -> [MetricGroup] {
                    caption: !visible ? needsVisible
                        : result.cct == nil ? "Defined from 1000 to 25000 K"
                        : nominal ? "Nominal only: too far from the blackbody colors"
-                       : "Temperature of the blackbody with the nearest color"),
+                       : nil),
             Metric(name: "x, y", value: chromaticity(result.x, result.y),
-                   caption: visible ? "CIE 1931 chromaticity" : needsVisible),
+                   caption: visible ? "CIE 1931" : needsVisible),
             Metric(name: "u′, v′", value: chromaticity(result.u, result.v),
-                   caption: visible ? "CIE 1976 UCS chromaticity" : needsVisible),
+                   caption: visible ? "CIE 1976 UCS" : needsVisible),
             Metric(name: "Peak wavelength", value: number(result.peakWavelength, 0) + " nm",
                    second: ("Dominant", dominant),
-                   caption: visible ? "Where the spectral irradiance is highest"
-                       : "Dominant needs a spectrum from 380 to 780 nm")
+                   caption: visible ? nil : "Dominant needs a spectrum from 380 to 780 nm")
         ]),
         MetricGroup(name: "Non-visual (CIE S 026)", tiles: [
             Metric(name: "Melanopic EDI", value: result.melanopicEdi.map { significant($0) + " lx" } ?? "—",
                    second: ("DER", ratio(result.melanopicDer)),
-                   caption: visible ? "Daylight-equivalent lux for melanopsin, at the sensor" : needsVisible),
+                   caption: visible ? nil : needsVisible),
             Metric(name: "Cone EDIs (lx)",
                    values: [("S", lux(result.sConeEdi)), ("M", lux(result.mConeEdi)), ("L", lux(result.lConeEdi))],
-                   caption: visible ? "Daylight-equivalent lux for each cone type, at the sensor" : needsVisible),
+                   caption: visible ? nil : needsVisible),
             Metric(name: "Rods", value: result.rhodopicEdi.map { significant($0) + " lx" } ?? "—",
                    second: ("S/P ratio", ratio(result.spRatio)),
-                   caption: visible ? "Rhodopic EDI: daylight-equivalent lux for rods, at the sensor" : needsVisible)
+                   caption: visible ? "Rhodopic EDI" : needsVisible)
         ]),
         MetricGroup(name: "Plants", tiles: [
             Metric(name: "PPFD", value: result.ppfd.map { significant($0) + " µmol/m²/s" } ?? "—",

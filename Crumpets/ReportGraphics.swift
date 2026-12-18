@@ -39,7 +39,8 @@ struct ColorVectorGraphic: View {
         VStack(spacing: 4) {
             HStack {
                 Spacer()
-                Text(result.designIntent.code).font(.subheadline.monospaced().bold())
+                Text(result.designIntent.code).font(.title3.monospaced().bold())
+                    .copyMenu(result.designIntent.code)
             }
             plot
             HStack {
@@ -47,10 +48,18 @@ struct ColorVectorGraphic: View {
                 Spacer()
                 Text("Duv \(number(result.duv, 4))")
             }
-            .font(.caption.monospacedDigit())
+            .font(.body.monospacedDigit())
             .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // A small plot has room for only the smallest text: any larger, and the value in a corner runs into the
+    // number of the hue bin beside it.
+    private static func textSize(side: Double) -> Double {
+        10 + 7 * min(max((side - 200) / 300, 0), 1)
     }
 
     private var plot: some View {
@@ -73,6 +82,7 @@ struct ColorVectorGraphic: View {
 
             let frame = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
             context.clip(to: Path(frame))
+            let textSize = Self.textSize(side: side)
 
             let wrap = Self.wrapColor(result.hues)
             var stops = [Gradient.Stop(color: wrap, location: 0)]
@@ -139,14 +149,15 @@ struct ColorVectorGraphic: View {
             }
 
             for hue in result.hues {
-                let label = context.resolve(Text("\(hue.number)").font(.system(size: 10, weight: .medium))
+                let label = context.resolve(Text("\(hue.number)").font(.system(size: textSize, weight: .medium))
                     .foregroundStyle(labelColor))
                 context.draw(label, at: polar(1.38, 22.5 * Double(hue.number - 1) + 11.25))
             }
 
             func corner(_ symbol: String, _ value: String, _ anchor: UnitPoint) {
-                let name = Text(symbol).font(.system(size: 10)).foregroundStyle(labelColor)
-                let figure = Text(value).font(.system(size: 12, weight: .bold).monospacedDigit()).foregroundStyle(.black)
+                let name = Text(symbol).font(.system(size: textSize)).foregroundStyle(labelColor)
+                let figure = Text(value).font(.system(size: 1.2 * textSize, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.black)
                 let label = context.resolve(Text("\(name) \(figure)"))
                 let inset = 5.0
                 let point = CGPoint(x: frame.minX + inset + (frame.width - 2 * inset) * anchor.x,

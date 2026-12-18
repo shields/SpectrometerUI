@@ -21,17 +21,20 @@ func number(_ value: Double, _ digits: Int) -> String {
 private let spacing = 12.0
 private let minimumFittedHeight = 480.0
 private let testColor = Color(.sRGB, red: 0.94, green: 0.31, blue: 0.27)
+private let irradianceUnit = "mW m⁻² nm⁻¹"
+private let irradianceTitle = "Spectral irradiance (\(irradianceUnit))"
+private let tileTitleFont = Font.body
 
-private struct Panel<Trailing: View, Content: View>: View {
+private struct Panel<Content: View>: View {
     let title: String
-    // Titles to use, longest first, where `title` does not fit beside `trailing`. A title on a line of its own
-    // above `trailing` takes that line's height from the content, which a short panel cannot spare.
+    // Titles to use, longest first, where `title` does not fit on one line. A second line of title takes its
+    // height from the content, which a short panel cannot spare.
     var shorterTitles: [String] = []
-    @ViewBuilder let trailing: Trailing
+    var titleFont = Font.subheadline.weight(.semibold)
     @ViewBuilder let content: Content
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.subheadline.weight(.semibold))
+        Text(text).font(titleFont)
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel(title)
     }
@@ -39,20 +42,14 @@ private struct Panel<Trailing: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
-                // A row's identity is its position, not its text: a row is rebuilt when its identity changes, and
-                // `trailing` can be the control that changes the title.
+                // A heading's identity is its position, not its text: a heading is rebuilt when its identity
+                // changes, which takes the VoiceOver cursor off a title that a reading changes.
                 ForEach(Array(([title] + shorterTitles).enumerated()), id: \.offset) { _, text in
-                    HStack(alignment: .firstTextBaseline) {
-                        heading(text).fixedSize(horizontal: true, vertical: false)
-                        Spacer(minLength: 8)
-                        trailing
-                    }
+                    heading(text).fixedSize(horizontal: true, vertical: false)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    heading(title)
-                    trailing
-                }
+                heading(title)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(10)
@@ -93,14 +90,8 @@ private struct CopyMenu: ViewModifier {
 }
 
 extension View {
-    fileprivate func copyMenu(_ values: String...) -> some View {
+    func copyMenu(_ values: String...) -> some View {
         modifier(CopyMenu(items: values.map { ("Copy “\($0)”", $0) }))
-    }
-}
-
-extension Panel where Trailing == EmptyView {
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.init(title: title, trailing: { EmptyView() }, content: content)
     }
 }
 
@@ -245,8 +236,8 @@ private struct HueBars: View {
 
     private let axisWidth = 48.0
     fileprivate let rowFont = Font.system(size: 7.5).monospacedDigit()
-    // The height of the axis, its title and the chart title, which the plot area does not get.
-    private let chromeHeight = 56.0
+    // The height of the axis, which the plot area does not get.
+    private let chromeHeight = 20.0
     private let rowHeight = 11.0
     private let minimumTickSpacing = 14.0
 
@@ -344,8 +335,6 @@ private struct HueBars: View {
                 }
             }
         }
-        .chartYAxisLabel(title)
-        .chartXAxisLabel("Hue-Angle Bin (j)")
         .padding(.leading, captionWidth)
         .chartSelection($selected) { proxy, x in proxy.value(atX: x, as: String.self).flatMap { Int($0) } }
         .accessibilityLabel(title)
@@ -449,18 +438,7 @@ private struct SampleBars: View {
     let result: Tm30Result
     @State private var selected: Int?
 
-    private let axisWidth = 48.0
-    // A rotated "CES01" label is about 11 pt wide.
-    private let labelWidth = 11.0
-
     var body: some View {
-        GeometryReader { geometry in
-            let slot = (geometry.size.width - axisWidth) / 100
-            chart(labelStride: slot * 3 >= labelWidth ? 3 : slot * 6 >= labelWidth ? 6 : nil)
-        }
-    }
-
-    private func chart(labelStride: Int?) -> some View {
         Chart {
             ForEach(result.samples) { sample in
                 BarMark(x: .value("CES", sample.number), y: .value("Rf,CES", sample.rf), width: .automatic)
@@ -477,18 +455,7 @@ private struct SampleBars: View {
         }
         .chartYScale(domain: 0...100)
         .chartXScale(domain: 0...100)
-        .chartXAxis {
-            AxisMarks(values: labelStride.map { Array(stride(from: 1, through: 97, by: $0)) } ?? []) { value in
-                AxisTick()
-                AxisValueLabel(orientation: .vertical) {
-                    if let number = value.as(Int.self) {
-                        Text("CES" + (number < 10 ? "0" : "") + String(number)).font(.caption2.monospacedDigit())
-                    }
-                }
-            }
-        }
-        .chartXAxisLabel("Color Evaluation Sample")
-        .chartYAxisLabel("Color Sample Fidelity (Rf,CESi)")
+        .chartXAxis(.hidden)
         .chartSelection($selected) { proxy, x in
             proxy.value(atX: x, as: Double.self).map { Int($0.rounded()) }.flatMap { (1...99).contains($0) ? $0 : nil }
         }
@@ -547,7 +514,6 @@ private struct CriBars: View {
                 }
             }
         }
-        .chartYAxisLabel("Ri")
         .chartSelection($selected) { proxy, x in proxy.value(atX: x, as: String.self).flatMap { Int($0) } }
         .accessibilityLabel("CIE special color rendering indices R1 to R14")
         .accessibilityValue(result.cri.map { "R\($0.number) \(number($0.r, 0))" }.joined(separator: ", "))
@@ -558,13 +524,35 @@ private struct IrradianceChart: View {
     let samples: [Sample]
     @State private var selected: Double?
 
+    // Narrower than this, the labels of the first two ticks 100 nm apart run into each other.
+    private let minimumWidthForEveryHundred = 440.0
+
+    private var domain: ClosedRange<Double> { (samples.first?.wavelength ?? 0)...(samples.last?.wavelength ?? 1) }
+
     var body: some View {
-        let peak = samples.map(\.irradiance).max() ?? 0
+        GeometryReader { geometry in
+            chart(tickStep: geometry.size.width >= minimumWidthForEveryHundred ? 100 : 200)
+        }
+    }
+
+    // A multiple of `step` less than half a step from an end of the domain is left out: its label would run into
+    // the end's.
+    private func ticks(step: Double) -> [Double] {
+        let first = Int((domain.lowerBound / step + 0.5).rounded(.up))
+        let last = Int((domain.upperBound / step - 0.5).rounded(.down))
+        return [domain.lowerBound] + (first <= last ? (first...last).map { Double($0) * step } : [])
+            + [domain.upperBound]
+    }
+
+    private func milliwatts(_ sample: Sample) -> Double { sample.irradiance * 1000 }
+
+    private func chart(tickStep: Double) -> some View {
+        let peak = samples.map(milliwatts).max() ?? 0
         let digits = peak > 0 ? max(0, 3 - Int(log10(peak).rounded(.down))) : 3
-        let domain = (samples.first?.wavelength ?? 0)...(samples.last?.wavelength ?? 1)
-        Chart {
+        return Chart {
             ForEach(samples, id: \.wavelength) { sample in
-                LineMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
+                LineMark(x: .value("Wavelength", sample.wavelength),
+                         y: .value("Spectral irradiance", milliwatts(sample)))
             }
             if let sample = samples.first(where: { $0.wavelength == selected }) {
                 RuleMark(x: .value("Wavelength", sample.wavelength))
@@ -572,16 +560,29 @@ private struct IrradianceChart: View {
                     .annotation(position: calloutSide(sample.wavelength, in: domain), spacing: calloutGap,
                                 overflowResolution: calloutFit) {
                         Callout(title: "\(number(sample.wavelength, 0)) nm",
-                                lines: ["\(number(sample.irradiance, digits)) W m⁻² nm⁻¹"])
+                                lines: ["\(number(milliwatts(sample), digits)) \(irradianceUnit)"])
                     }
-                PointMark(x: .value("Wavelength", sample.wavelength), y: .value("Spectral irradiance", sample.irradiance))
+                PointMark(x: .value("Wavelength", sample.wavelength),
+                          y: .value("Spectral irradiance", milliwatts(sample)))
                     .symbolSize(30)
                     .accessibilityHidden(true)
             }
         }
         .chartXScale(domain: domain)
+        .chartXAxis {
+            AxisMarks(values: ticks(step: tickStep)) { value in
+                let isEnd = value.index == 0 || value.index == value.count - 1
+                AxisGridLine()
+                AxisTick()
+                // A label sits after its tick, which for the last tick is outside the plot. Where the text is
+                // large enough for two labels to meet, the label at an end of the domain is the one kept.
+                AxisValueLabel(anchor: value.index == value.count - 1 ? .topTrailing : .topLeading,
+                               collisionResolution: .greedy(priority: isEnd ? 1 : 0, minimumSpacing: 4)) {
+                    if let wavelength = value.as(Double.self) { Text(number(wavelength, 0)) }
+                }
+            }
+        }
         .chartXAxisLabel("Wavelength (nm)")
-        .chartYAxisLabel("W m⁻² nm⁻¹")
         .chartSelection($selected) { proxy, x in
             proxy.value(atX: x, as: Double.self).flatMap { wavelength in
                 samples.min(by: { abs($0.wavelength - wavelength) < abs($1.wavelength - wavelength) })?.wavelength
@@ -629,39 +630,6 @@ private struct ScalarStrip: View {
     }
 }
 
-private struct DesignIntentRow: View {
-    let intent: DesignIntent
-    let illuminance: Double?
-
-    private static let lowest = 200.0
-    private static let highest = 700.0
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: spacing) {
-                Text(intent.code).font(.title2.monospaced().weight(.bold))
-                Text("Preference \(level(intent.preference, "P"))  ·  Vividness \(level(intent.vividness, "V"))  ·  "
-                    + "Fidelity \(level(intent.fidelity, "F"))")
-                    .font(.callout)
-                Spacer(minLength: 0)
-            }
-            Text("ANSI/IES TM-30-24 Table E-1. Assumes a space with objects of many hues at about 200–700 lx "
-                + "average illuminance.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if let illuminance, illuminance < Self.lowest || illuminance > Self.highest {
-                Text("This reading is \(significant(illuminance)) lx: treat the levels as informative.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .copyMenu(intent.code)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func level(_ value: Int?, _ letter: String) -> String { value.map { "\(letter)\($0)" } ?? "none" }
-}
-
 private struct UnavailableBanner: View {
     let subject: String
     let reason: String
@@ -680,25 +648,10 @@ private struct UnavailableBanner: View {
     }
 }
 
-enum SpectrumRange: String, CaseIterable, Identifiable {
-    case tm30
-    case full
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .tm30: "TM-30 Range"
-        case .full: "Full Measured"
-        }
-    }
-}
-
 struct ReportBody: View {
     let tm30: Tm30Outcome
     let samples: [Sample]
-    let illuminance: Double?
     let regular: Bool
-    @Binding var spectrumRange: SpectrumRange
 
     var body: some View {
         if regular {
@@ -706,7 +659,6 @@ struct ReportBody: View {
                 VStack(alignment: .leading, spacing: spacing) {
                     if case .available(let result) = tm30 {
                         ScalarStrip(result: result, columns: outer.size.width >= 1100 ? 8 : 4)
-                        DesignIntentRow(intent: result.designIntent, illuminance: illuminance)
                     }
                     GeometryReader { geometry in
                         if geometry.size.height >= minimumFittedHeight {
@@ -759,8 +711,8 @@ struct ReportBody: View {
                         ColorVectorPanel(result: result)
                             .frame(width: top)
                         VStack(spacing: spacing) {
-                            // The spectra chart's legend, axis titles and range control take more of its height than
-                            // the CRI chart's labels do.
+                            // The spectra chart's legend and axis titles take more of its height than the CRI
+                            // chart's labels do.
                             spectraPanel(result)
                                 .frame(height: max(0, (top - spacing) * 0.6))
                             criPanel(result)
@@ -788,7 +740,6 @@ struct ReportBody: View {
                 irradiancePanel.frame(height: 220)
             case .available(let result):
                 ScalarStrip(result: result, columns: 2)
-                DesignIntentRow(intent: result.designIntent, illuminance: illuminance)
                 ColorVectorPanel(result: result).aspectRatio(0.92, contentMode: .fit)
                 Group {
                     spectraPanel(result)
@@ -804,59 +755,53 @@ struct ReportBody: View {
     }
 
     private var irradiancePanel: some View {
-        Panel(title: "Spectral irradiance") { IrradianceChart(samples: samples) }
+        Panel(title: irradianceTitle) { IrradianceChart(samples: samples) }
     }
 
     private func spectraPanel(_ result: Tm30Result) -> some View {
-        Panel(title: spectrumRange == .tm30 ? "Test and reference, 380–780 nm, equal luminance"
-                : "Measured spectral irradiance, \(number(samples.first?.wavelength ?? 0, 0))–"
-                    + "\(number(samples.last?.wavelength ?? 0, 0)) nm",
-              shorterTitles: spectrumRange == .tm30 ? ["Test and reference", "Spectra"]
-                : ["Spectral irradiance", "Irradiance"]) {
-            Picker("Spectrum range", selection: $spectrumRange) {
-                ForEach(SpectrumRange.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
-            .fixedSize()
-        } content: {
-            switch spectrumRange {
-            case .tm30: SpectraChart(result: result)
-            case .full: IrradianceChart(samples: samples)
-            }
+        Panel(title: "Test and reference, 380–780 nm, equal luminance",
+              shorterTitles: ["Test and reference, 380–780 nm", "Test and reference", "Spectra"]) {
+            SpectraChart(result: result)
         }
     }
 
     private func criPanel(_ result: Tm30Result) -> some View {
-        Panel(title: "CIE 13.3-1995 (CRI) R1–R14 (Ra \(number(result.ra, 0)))") { CriBars(result: result) }
+        Panel(title: "CIE 13.3-1995 (CRI) R1–R14 (Ra \(number(result.ra, 0)))",
+              shorterTitles: ["CRI R1–R14 (Ra \(number(result.ra, 0)))"]) {
+            CriBars(result: result)
+        }
     }
 
     private func fidelityPanel(_ result: Tm30Result) -> some View {
-        Panel(title: "Local color fidelity") {
-            HueBars(hues: result.hues, value: \.rf, title: "Local Color Fidelity (Rf,hj)", domain: 0...100,
+        let title = "Local color fidelity (Rf,hj)"
+        return Panel(title: title, shorterTitles: ["Local color fidelity"]) {
+            HueBars(hues: result.hues, value: \.rf, title: title, domain: 0...100,
                     tickStep: 20, tickLabel: { number($0, 0) }, valueLabel: { number($0, 0) }, valueCaption: "Rf =")
         }
     }
 
     private func chromaPanel(_ result: Tm30Result) -> some View {
-        Panel(title: "Local chroma shift") {
-            HueBars(hues: result.hues, value: \.rcs, title: "Local Chroma Shift (Rcs,hj)", domain: -40...40,
+        let title = "Local chroma shift (Rcs,hj)"
+        return Panel(title: title, shorterTitles: ["Local chroma shift"]) {
+            HueBars(hues: result.hues, value: \.rcs, title: title, domain: -40...40,
                     tickStep: 10, tickLabel: { number($0, 0) + "%" }, valueLabel: { number($0, 0) }, valueCaption: "Rcs (%) =",
                     accessibilityUnit: " percent", showsZeroLine: true, showsCounts: true)
         }
     }
 
     private func huePanel(_ result: Tm30Result) -> some View {
-        Panel(title: "Local hue shift") {
-            HueBars(hues: result.hues, value: \.rhs, title: "Local Hue Shift (Rhs,hj)", domain: -0.5...0.5,
+        let title = "Local hue shift (Rhs,hj)"
+        return Panel(title: title, shorterTitles: ["Local hue shift"]) {
+            HueBars(hues: result.hues, value: \.rhs, title: title, domain: -0.5...0.5,
                     tickStep: 0.1, tickLabel: { number($0, 1) }, valueLabel: { number($0, 2) }, valueCaption: "Rhs =",
                     showsZeroLine: true, showsCounts: true)
         }
     }
 
     private func samplesPanel(_ result: Tm30Result) -> some View {
-        Panel(title: "Fidelity by sample Rf,CES") { SampleBars(result: result) }
+        Panel(title: "Color sample fidelity (Rf,CESi)", shorterTitles: ["Color sample fidelity"]) {
+            SampleBars(result: result)
+        }
     }
 }
 
@@ -865,7 +810,7 @@ private struct MetricTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(metric.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(metric.name).font(tileTitleFont).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
             if metric.values.isEmpty {
                 Text(metric.value)
                     .font(.title2.monospacedDigit().weight(.semibold))
@@ -892,11 +837,13 @@ private struct MetricTile: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(metric.caption)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)
-                .fixedSize(horizontal: false, vertical: true)
+            if let caption = metric.caption {
+                Text(caption)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -954,13 +901,13 @@ struct MetricsBody: View {
             case .unavailable(let reason):
                 UnavailableBanner(subject: "Light metrics", reason: reason)
             case .available(let result):
-                // A tile is as tall as its text, which a scaled-down value or a one-line caption makes
+                // A tile is as tall as its text, which a scaled-down value or a missing caption makes
                 // shorter, so each row stretches its tiles to one height.
                 Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
                     ForEach(metricGroups(result), id: \.name) { group in
                         GridRow {
                             Text(group.name)
-                                .font(.headline)
+                                .font(.title2.weight(.semibold))
                                 .accessibilityAddTraits(.isHeader)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .gridCellColumns(columns)
@@ -984,8 +931,10 @@ struct MetricsBody: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            Panel(title: "Spectral irradiance") { IrradianceChart(samples: samples) }
-                .frame(minHeight: chartHeight ?? 200, maxHeight: chartHeight ?? .infinity)
+            Panel(title: irradianceTitle, titleFont: tileTitleFont.weight(.semibold)) {
+                IrradianceChart(samples: samples)
+            }
+            .frame(minHeight: chartHeight ?? 200, maxHeight: chartHeight ?? .infinity)
         }
     }
 
@@ -1044,10 +993,8 @@ private struct ErrorRow: View {
     // app keeps scene storage, because UserDefaults there needs an entry in the privacy manifest.
     #if os(macOS)
     @AppStorage("reportTab") private var tab = ReportTab.colorRendition
-    @AppStorage("spectrumRange") private var spectrumRange = SpectrumRange.tm30
     #else
     @SceneStorage("reportTab") private var tab = ReportTab.colorRendition
-    @SceneStorage("spectrumRange") private var spectrumRange = SpectrumRange.tm30
     #endif
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -1065,8 +1012,8 @@ private struct ErrorRow: View {
                 .environment(instrument)
                 .focusedSceneValue(\.instrument, instrument)
                 .focusedSceneValue(\.reportActions,
-                                   ReportActions(tab: $tab, spectrumRange: $spectrumRange, saveCapture: beginSave,
-                                                 isChoosingFolder: chooseFolder, savedCapture: saved)))))
+                                   ReportActions(tab: $tab, saveCapture: beginSave, isChoosingFolder: chooseFolder,
+                                                 savedCapture: saved)))))
     }
 
     private var content: some View {
@@ -1080,8 +1027,7 @@ private struct ErrorRow: View {
                 Group {
                     switch tab {
                     case .colorRendition:
-                        ReportBody(tm30: reading.tm30, samples: reading.samples, illuminance: illuminance(reading),
-                                   regular: regular, spectrumRange: $spectrumRange)
+                        ReportBody(tm30: reading.tm30, samples: reading.samples, regular: regular)
                     case .metrics:
                         MetricsBody(metrics: reading.metrics, samples: reading.samples, regular: regular)
                     }
@@ -1329,10 +1275,6 @@ private struct ErrorRow: View {
         .font(.headline)
         .monospacedDigit()
     }
-
-    private func illuminance(_ reading: Reading) -> Double? {
-        if case .available(let result) = reading.metrics { result.illuminance } else { nil }
-    }
 }
 
 #if DEBUG
@@ -1388,8 +1330,7 @@ func previewSamples() -> [Sample] {
 }
 
 #Preview("Regular") {
-    ReportBody(tm30: .available(previewResult()), samples: previewSamples(), illuminance: 512, regular: true,
-               spectrumRange: .constant(.tm30))
+    ReportBody(tm30: .available(previewResult()), samples: previewSamples(), regular: true)
         .padding()
         .frame(width: 1300, height: 760)
 }
@@ -1402,7 +1343,7 @@ func previewSamples() -> [Sample] {
 
 #Preview("Unavailable") {
     ReportBody(tm30: .unavailable("The reading is saturated. Reduce the light or the exposure time."),
-               samples: previewSamples(), illuminance: nil, regular: true, spectrumRange: .constant(.tm30))
+               samples: previewSamples(), regular: true)
         .padding()
         .frame(width: 1000, height: 600)
 }

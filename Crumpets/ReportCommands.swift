@@ -10,7 +10,6 @@ import AppKit
 /// What the menu commands need from the report window, besides its instrument.
 struct ReportActions {
     let tab: Binding<ReportTab>
-    let spectrumRange: Binding<SpectrumRange>
     let saveCapture: @MainActor () -> Void
     let isChoosingFolder: Bool
     let savedCapture: URL?
@@ -78,13 +77,6 @@ private struct ViewItems: View {
     @FocusedValue(\.instrument) private var instrument
     @FocusedValue(\.reportActions) private var actions
 
-    private var showsSpectra: Bool {
-        guard actions?.tab.wrappedValue == .colorRendition, case .available = instrument?.reading?.tm30 else {
-            return false
-        }
-        return true
-    }
-
     var body: some View {
         let tab = actions?.tab ?? .constant(.colorRendition)
         ForEach(Array(ReportTab.allCases.enumerated()), id: \.element) { index, item in
@@ -92,10 +84,6 @@ private struct ViewItems: View {
                 .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
         }
         .disabled(instrument?.reading == nil || actions == nil)
-        Picker("Spectrum Range", selection: actions?.spectrumRange ?? .constant(.tm30)) {
-            ForEach(SpectrumRange.allCases) { Text($0.title).tag($0) }
-        }
-        .disabled(!showsSpectra)
         Divider()
     }
 }
